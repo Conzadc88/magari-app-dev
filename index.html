@@ -4,9 +4,16 @@
 <!--
 ====================================================================
 [MAGARI APP - DEVELOPMENT / TEST ENVIRONMENT]
-- VERSION: v4.3.0-DEV
-- FIREBASE PROJECT: magari-app-dev
-- FEATURE: Gestione Disponibilità Fornitore (Tasti disabilitati)
+- VERSION: v4.3.6-DEV
+- FIREBASE PROJECT: magari-app-dev (ISOLATO DALLA PRODUZIONE)
+- FEATURES:
+  1. Ottimizzazione Avvio (Lazy Render, Debounce Firestore, SheetJS On-Demand, Limit 40 Storico, Riprendi Sede Rapida)
+  2. Blocco Ordini separato per Sede (Vasastan / Östermalm) + Badge Fornitore in Magazzino
+  3. Riempi Sotto-Scorta Automatico in Ordini
+  4. Trasferimento Merce Atomico tra Sedi (Vasastan <-> Östermalm)
+  5. Tasto "Riordina" nello Storico Ordini
+  6. Pulsante "Copia Testo Ordine" nel Riepilogo
+  7. Campo "Note Operative" sui prodotti
 ====================================================================
 -->
     <meta charset="UTF-8">
@@ -25,484 +32,15 @@
     <meta name="apple-mobile-web-app-title" content="Magari DEV">
     
     <!-- Icone Schermata Home & Favicon -->
-    <link rel="manifest" href="manifest.json?v=4.3.0-dev">
-    <link rel="apple-touch-icon" href="logo-square.png?v=4.3.0-dev">
-    <link rel="icon" type="image/png" href="logo-square.png?v=4.3.0-dev">
+    <link rel="manifest" href="manifest.json?v=4.3.6-dev">
+    <link rel="apple-touch-icon" href="logo-square.png?v=4.3.6-dev">
+    <link rel="icon" type="image/png" href="logo-square.png?v=4.3.6-dev">
 
-    <title>Magari v4.3.0 [DEV TEST]</title>
+    <title>Magari v4.3.6 [DEV TEST]</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-</head>
-<body>
-
-    <div id="toast-notification" class="toast-notification"></div>
-    
-    <!-- CONTENITORE NOTIFICHE REALTIME PERSISTENTI (IN ALTO AL CENTRO) -->
-    <div id="realtime-user-toast-container" style="position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 99999; display: flex; flex-direction: column; gap: 8px; width: 92%; max-width: 410px;"></div>
-
-    <!-- SELEZIONE SEDE GUARD -->
-    <div class="page-lock-banner" id="location-guard-banner" style="display: flex; position: fixed; z-index: 3000; padding-top: 100px;">
-        <div class="page-lock-box" style="max-width: 340px;">
-            <div style="font-size: 32px; margin-bottom: 8px;">🧪</div>
-            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.3.0)</h3>
-            <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Sei nell'ambiente di test. Seleziona il locale per caricare i dati di prova.</p>
-            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
-                <button class="btn-save" style="padding: 12px; font-size: 14px; background: linear-gradient(135deg, #064e3b, #043927);" onclick="setActiveLocation('Vasastan (Sankt Eriksgatan 110)')">📍 Vasastan<br><span style="font-size:10px; opacity:0.8;">Sankt Eriksgatan 110</span></button>
-                <button class="btn-save" style="padding: 12px; font-size: 14px; background: linear-gradient(135deg, #166534, #14532d);" onclick="setActiveLocation('Östermalm (Styrmansgatan 52)')">📍 Östermalm<br><span style="font-size:10px; opacity:0.8;">Styrmansgatan 52</span></button>
-            </div>
-        </div>
-    </div>
-
-    <div class="app-container">
-        <div class="overlay" id="overlay" onclick="closeAll()"></div>
-
-        <!-- DRAWER MENU -->
-        <div class="drawer" id="drawer">
-            <div class="drawer-header" style="text-align: center;">
-                <img src="logo-header.png" alt="Magari Logo" style="max-width: 170px; height: auto; margin-bottom: 4px;" onerror="this.style.display='none'; document.getElementById('drawer-text-fallback').style.display='block';">
-                <div id="drawer-text-fallback" class="brand-title" style="display:none; font-size: 24px;">MAGARI</div>
-                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.3.0</div>
-            </div>
-
-            <!-- USER ACCOUNT BANNER NELLO MENU -->
-            <div id="drawer-user-box" style="background:#fefbf3; padding:10px; border-radius:10px; margin-bottom:12px; text-align:center; border:1px solid #f3e8d2; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
-                <div id="user-status-text" style="font-size:12px; font-weight:bold; color:#92400e;">👁️ Modalità Lettura (Guest)</div>
-                <button id="btn-auth-action" onclick="openAuthModal()" class="btn-save" style="width:100%; margin-top:6px; padding:6px; font-size:12px; background: linear-gradient(135deg, #2563eb, #1d4ed8);">🔑 Accedi / Registrati</button>
-            </div>
-
-            <ul class="drawer-menu">
-                <li onclick="navigateTo('ordini')">
-                    <span>🛒 Ordini</span>
-                    <span id="cart-badge-drawer" class="badge-notification" style="display:none; background:#b45309;">0</span>
-                </li>
-                <li onclick="navigateTo('scorte')">📦 Scorte (Giacenze)</li>
-                <li onclick="navigateTo('storico')">
-                    <span>📜 Storico Ordini</span>
-                    <span id="history-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
-                </li>
-                <li onclick="navigateTo('magazzino')">🛠️ Magazzino <span id="lock-icon-magazzino">🔒</span></li>
-                <li onclick="navigateTo('fornitori')">🚚 Fornitori <span id="lock-icon-fornitori">🔒</span></li>
-                <li onclick="navigateTo('sprechi')">📊 Report Consumi <span id="lock-icon-sprechi">🔒</span></li>
-                <li onclick="navigateTo('faq')" style="color:#2563eb; font-weight:bold;">❓ Guida & FAQ</li>
-                <li onclick="navigateTo('bugreport')" style="color:#d97706; font-weight:bold;">🐛 Segnala Bug & Feedback</li>
-                <li onclick="navigateTo('impostazioni')">
-                    <span>⚙️ Impostazioni <span id="lock-icon-impostazioni">🔒</span></span>
-                    <span id="bug-badge-settings" class="badge-notification" style="display:none; background:#d97706;">0</span>
-                </li>
-            </ul>
-        </div>
-
-        <div class="header">
-            <button class="menu-btn" onclick="toggleMenu()">☰</button>
-            <div class="header-brand-text">
-                <img src="logo-header.png" alt="Magari" style="height: 34px; width: auto;" onerror="this.style.display='none'; document.getElementById('header-text-fallback').style.display='block';">
-                <div id="header-text-fallback" class="brand-title" style="display:none;">MAGARI</div>
-                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.3.0</div>
-            </div>
-            <div class="page-badge" id="page-title">Ordini</div>
-        </div>
-
-        <!-- BANNER AVVISI STAFF -->
-        <div id="staff-notice-banner" style="display:none; background: linear-gradient(135deg, #fffcf5, #fef3c7); border-left:4px solid #f59e0b; border-bottom:1px solid #fde68a; padding:12px 16px; margin:10px 12px; border-radius:10px; box-shadow:0 3px 8px rgba(0,0,0,0.04);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <div style="display:flex; align-items:center; gap:6px;">
-                    <span style="font-size:11px; font-weight:800; background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:12px; border:1px solid #fde68a;">📢 COMUNICAZIONE DEV</span>
-                </div>
-                <button id="btn-delete-notice" onclick="deleteNoticeFromDb()" style="display:none; background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; font-size:10px; font-weight:bold; padding:3px 8px; border-radius:12px; cursor:pointer;">🗑️ Rimuovi</button>
-            </div>
-            <div id="staff-notice-text" style="font-size:14px; font-weight:800; color:#1e293b; line-height:1.35; margin-top:4px;"></div>
-            <div id="staff-notice-meta" style="font-size:11px; color:#78350f; margin-top:6px; font-weight:500;"></div>
-        </div>
-
-        <div class="location-active-banner" id="active-location-banner" style="display: none;">
-            <span id="active-location-text">📍 Sede DEV: Non selezionata</span>
-            <button onclick="promptChangeLocation()" style="background: white; border: 1px solid #b45309; color: #b45309; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">Cambia Sede</button>
-        </div>
-
-        <!-- 1. ORDINI -->
-        <div id="view-ordini" class="view-section active">
-            <div class="top-bar-container">
-                <div style="display:flex; align-items:center; width: 100%;">
-                    <input type="text" id="order-operator-name" class="operator-input" placeholder="👤 Operatore Autenticato" readonly style="background:#e2e8f0;">
-                </div>
-                <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
-                    <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; flex-shrink: 0;">🚚 Consegna:</label>
-                    <input type="date" id="order-date-picker" class="date-picker">
-                </div>
-                <div style="display: flex; gap: 8px; width: 100%;">
-                    <select id="filter-order-category" class="filter-select" onchange="filterOrderItems()">
-                        <option value="">📂 Categorie</option>
-                        <option value="FAVORITES" style="font-weight:bold; color:#b45309; background:#fef3c7;">⭐ Solo Preferiti</option>
-                        <option value="Latticini">🧀 Latticini</option>
-                        <option value="Farine & Secco">🌾 Farine & Secco</option>
-                        <option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option>
-                        <option value="Salumi & Carni">🥩 Salumi & Carni</option>
-                        <option value="Alcolici">🍷 Alcolici</option>
-                        <option value="Bevande">🥤 Bevande</option>
-                        <option value="Surgelati">❄️ Surgelati</option>
-                        <option value="Ortofrutta">🥗 Ortofrutta</option>
-                        <option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option>
-                        <option value="Altro">📦 Altro</option>
-                    </select>
-                    <select id="filter-order-supplier" class="filter-select" onchange="filterOrderItems()"><option value="">🚚 Tutti i Fornitori</option></select>
-                </div>
-                <div style="display: flex; gap: 8px; width: 100%;">
-                    <select id="sort-order-select" class="filter-select" onchange="filterOrderItems()">
-                        <option value="name-asc" selected>🔤 Nome (A-Z)</option>
-                        <option value="low-stock">🚨 Prima Scorte Basse</option>
-                    </select>
-                </div>
-                <div class="search-row"><input type="text" id="search-order-input" class="search-input" placeholder="Cerca prodotto DEV..." oninput="filterOrderItems()"></div>
-            </div>
-            <div class="content-list" id="order-list"></div>
-            <div class="sticky-checkout-container"><button class="btn-checkout" onclick="generateOrderSummary()">📋 Genera Riepilogo Ordine (DEV)</button></div>
-        </div>
-
-        <!-- 2. SCORTE -->
-        <div id="view-scorte" class="view-section">
-            <div class="top-bar-container">
-                <div style="display:flex; align-items:center; width: 100%;">
-                    <input type="text" id="stock-operator-name" class="operator-input" placeholder="✍️ Operatore Autenticato" readonly style="background:#e2e8f0;">
-                </div>
-                <div style="display:flex; gap:8px; align-items:center; width: 100%;">
-                    <button class="btn-excel" onclick="promptExportExcelModal()">📊 Export Inventory (Excel)</button>
-                </div>
-                <button class="reset-btn" onclick="executeResetStockGuard()">🔒 🔄 Azzera Giacenze Sede Attiva (DEV)</button>
-                <div style="display: flex; gap: 8px; width: 100%;">
-                    <select id="filter-stock-category" class="filter-select" onchange="filterStockItems()">
-                        <option value="">📂 Categorie</option>
-                        <option value="FAVORITES" style="font-weight:bold; color:#b45309; background:#fef3c7;">⭐ Solo Preferiti</option>
-                        <option value="Latticini">🧀 Latticini</option>
-                        <option value="Farine & Secco">🌾 Farine & Secco</option>
-                        <option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option>
-                        <option value="Salumi & Carni">🥩 Salumi & Carni</option>
-                        <option value="Alcolici">🍷 Alcolici</option>
-                        <option value="Bevande">🥤 Bevande</option>
-                        <option value="Surgelati">❄️ Surgelati</option>
-                        <option value="Ortofrutta">🥗 Ortofrutta</option>
-                        <option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option>
-                        <option value="Altro">📦 Altro</option>
-                    </select>
-                    <select id="filter-stock-supplier" class="filter-select" onchange="filterStockItems()"><option value="">🚚 Tutti i Fornitori</option></select>
-                </div>
-                <div style="display: flex; gap: 8px; width: 100%;">
-                    <select id="sort-stock-select" class="filter-select" onchange="filterStockItems()">
-                        <option value="name-asc" selected>🔤 Nome (A-Z)</option>
-                        <option value="low-stock">🚨 Prima Scorte Basse</option>
-                        <option value="stock-asc">📉 Quantità Crescente</option>
-                        <option value="last-update">🕒 Ultima Modifica (Recenti)</option>
-                    </select>
-                </div>
-                <div class="search-row"><input type="text" id="search-stock-input" class="search-input" placeholder="Cerca alimento in scorta DEV..." oninput="filterStockItems()"></div>
-            </div>
-            <div class="content-list" id="stock-list"></div>
-        </div>
-
-        <!-- 3. STORICO ORDINI -->
-        <div id="view-storico" class="view-section">
-            <div class="top-bar-container">
-                <button class="reset-btn" onclick="executeClearHistoryGuard()">🔒 🗑️ Svuota Tutto lo Storico Ordini (DEV)</button>
-                <div style="font-size:12px; font-weight:700; color:#92400e; background:#fefbf3; padding:8px 12px; border-radius:8px; border:1px solid #f3e8d2;">
-                    📍 Ordini visualizzati per la Sede Attiva (Database DEV)
-                </div>
-                <input type="text" id="search-history-input" class="search-input" placeholder="Cerca nello storico DEV..." oninput="filterHistoryItems()">
-            </div>
-            <div class="content-list" id="history-list"></div>
-        </div>
-        <!-- 4. MAGAZZINO (SOLO ADMIN) -->
-        <div id="view-magazzino" class="view-section">
-            <div class="page-lock-banner" id="lock-banner-magazzino">
-                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
-            </div>
-            <div class="top-bar-container">
-                <div style="font-size:11px; background:#fef3c7; color:#92400e; padding:6px 10px; border-radius:6px; font-weight:600; border:1px solid #fde68a;">
-                    ⭐ <b>Gestione Preferiti & Disponibilità:</b> Clicca su <b>"⭐ Preferito"</b> o sui badge di stato a destra del nome per aggiornare le proprietà del prodotto.
-                </div>
-                <div style="display: flex; gap: 8px; width: 100%;">
-                    <select id="filter-inventory-category" class="filter-select" onchange="filterItems()">
-                        <option value="">📂 Categorie</option>
-                        <option value="FAVORITES" style="font-weight:bold; color:#b45309; background:#fef3c7;">⭐ Solo Preferiti</option>
-                        <option value="Latticini">🧀 Latticini</option>
-                        <option value="Farine & Secco">🌾 Farine & Secco</option>
-                        <option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option>
-                        <option value="Salumi & Carni">🥩 Salumi & Carni</option>
-                        <option value="Alcolici">🍷 Alcolici</option>
-                        <option value="Bevande">🥤 Bevande</option>
-                        <option value="Surgelati">❄️ Surgelati</option>
-                        <option value="Ortofrutta">🥗 Ortofrutta</option>
-                        <option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option>
-                        <option value="Altro">📦 Altro</option>
-                    </select>
-                    <select id="filter-inventory-supplier" class="filter-select" onchange="filterItems()"><option value="">🚚 Tutti i Fornitori</option></select>
-                </div>
-                <div class="search-row"><input type="text" id="search-input" class="search-input" placeholder="Cerca in anagrafica DEV..." oninput="filterItems()"><button class="add-btn" style="background:#b45309;" onclick="openAddModal()">+ Nuovo</button></div>
-            </div>
-            <div class="content-list" id="inventory-list"></div>
-        </div>
-
-        <!-- 5. FORNITORI (SOLO ADMIN) -->
-        <div id="view-fornitori" class="view-section">
-            <div class="page-lock-banner" id="lock-banner-fornitori">
-                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
-            </div>
-            <div class="top-bar-container">
-                <div style="font-size:11px; background:#e0f2fe; color:#0369a1; padding:6px 10px; border-radius:6px; font-weight:600; border:1px solid #bae6fd;">
-                    ↕️ <b>Ordinamento Fornitori:</b> Usa le frecce ⬆️ ⬇️ per riposizionare i fornitori in alto nei menu.
-                </div>
-                <div class="search-row"><input type="text" id="search-supplier-input" class="search-input" placeholder="Cerca fornitore DEV..." oninput="filterSuppliers()"><button class="add-btn" style="background:#b45309;" onclick="openAddSupplierModal()">+ Fornitore</button></div>
-            </div>
-            <div class="content-list" id="suppliers-list"></div>
-        </div>
-
-        <!-- 6. REPORT CONSUMI (SOLO ADMIN) -->
-        <div id="view-sprechi" class="view-section">
-            <div class="page-lock-banner" id="lock-banner-sprechi">
-                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
-            </div>
-            <div class="top-bar-container">
-                <div class="form-group"><label>Periodo Report:</label><select id="report-period-type" class="form-control" onchange="toggleReportPeriodInputs()"><option value="total">Totale Storico Ordini</option><option value="month">Mese Specifico</option><option value="stock">Giacenze Attuali</option></select></div>
-                <div class="form-group" id="report-month-select-group" style="display:none;"><label>Mese:</label><input type="month" id="report-month-picker" class="form-control"></div>
-                <button class="btn-save" onclick="generateRealReport()" style="width:100%; padding:10px; background:#b45309;">📋 Genera Report (DEV)</button>
-            </div>
-            <div id="report-results-container" style="display:none; background:white; padding:16px; border-radius:10px; margin:16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border:1px solid var(--border);">
-                <h3 id="report-title-display" style="font-size:14px; margin-bottom:10px; color:#b45309;"></h3>
-                <div style="font-weight:bold; font-size:12px; color:#1e293b;">🍷 Alcolici & Bevande</div>
-                <table class="report-table" id="table-alcohol-report"><thead><tr><th>Prodotto</th><th>Qtà</th><th>Costo Totale</th></tr></thead><tbody></tbody></table>
-                <div style="font-weight:bold; font-size:12px; color:#1e293b; margin-top:10px;">🍕 Cibo & Consumabili</div>
-                <table class="report-table" id="table-food-report"><thead><tr><th>Prodotto</th><th>Qtà</th><th>Costo Totale</th></tr></thead><tbody></tbody></table>
-                <div id="grand-total-report-box" style="margin-top:14px; padding:10px; background:#fffbe8; border:1px solid #fde68a; border-radius:6px; font-weight:800; font-size:14px; color:#b45309; text-align:right;"></div>
-            </div>
-        </div>
-
-        <!-- 7. FAQ & GUIDA RAPIDA -->
-        <div id="view-faq" class="view-section">
-            <div class="top-bar-container">
-                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.3.0)</div>
-                <div style="font-size:12px; color:var(--text-secondary);">Manuale ed indicazioni operative per l'ambiente di test.</div>
-            </div>
-            <div class="content-list">
-                <div class="faq-item-box">
-                    <div class="faq-question">🧪 1. Che cos'è questa versione DEV?</div>
-                    <div class="faq-answer">
-                        Questa è la copia speculare di test collegata al progetto Firebase <b>magari-app-dev</b> (Versione corrente: <b>v4.3.0-DEV</b>). Qualsiasi modifica effettuata qui non tocca il database dei locali reali.
-                    </div>
-                </div>
-
-                <div class="faq-item-box">
-                    <div class="faq-question">🚫 2. Come funziona la Gestione Prodotti Non Disponibili?</div>
-                    <div class="faq-answer">
-                        Nel Magazzino (Admin) puoi impostare un prodotto come <b>🔴 Non Disponibile dal Fornitore</b>. Nella vista 🛒 <b>Ordini</b> il prodotto rimarrà visibile con il badge rosso di avviso, ma i pulsanti <b>+</b> / <b>-</b> saranno disabilitati per impedirne l'ordinazione.
-                    </div>
-                </div>
-
-                <div class="faq-item-box">
-                    <div class="faq-question">🔑 3. Come funziona il Login nel DEV?</div>
-                    <div class="faq-answer">
-                        Gli account staff creati qui sono registrati nel database di test. Puoi creare liberamente utenti per fare prove senza alterare gli account del personale reale.
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 8. SEGNALA BUG -->
-        <div id="view-bugreport" class="view-section">
-            <div class="top-bar-container">
-                <div style="font-size:16px; font-weight:800; color:#d97706;">🐛 Segnala Bug o Feedback (DEV)</div>
-            </div>
-            <div style="padding:16px;">
-                <div class="form-group"><label>Sede Rilevata</label><input type="text" id="bug-location-display" class="form-control" readonly style="background:#f1f5f9; font-weight:bold;"></div>
-                <div class="form-group"><label>Operatore</label><input type="text" id="bug-operator-input" class="form-control" readonly style="background:#f1f5f9; font-weight:bold;"></div>
-                <div class="form-group"><label>Tipo di Segnalazione</label><select id="bug-type-select" class="form-control"><option value="🐛 Errore Tecnico / Bug App">🐛 Errore Tecnico / Bug App</option><option value="🧀 Errore Dati">🧀 Errore Dati</option><option value="💡 Suggerimento">💡 Suggerimento</option></select></div>
-                <div class="form-group"><label>Descrizione</label><textarea id="bug-desc-input" class="form-control" rows="4" placeholder="Descrivi il test o il problema..."></textarea></div>
-                <button class="btn-save" onclick="submitBugReport()" style="width:100%; padding:12px; background: linear-gradient(135deg, #d97706, #b45309);">🚀 Invia Segnalazione DEV</button>
-            </div>
-        </div>
-
-        <!-- 9. IMPOSTAZIONI -->
-        <div id="view-impostazioni" class="view-section">
-            <div class="page-lock-banner" id="lock-banner-impostazioni">
-                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
-            </div>
-            <div class="settings-card">
-                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.3.0)</h3>
-
-                <!-- PUBBLICAZIONE AVVISO STAFF -->
-                <div style="background:#fefbf3; border:1px solid #f3e8d2; padding:12px; border-radius:10px; margin-top:8px;">
-                    <h4 style="font-size:14px; color:#92400e; margin-bottom:6px;">📢 Pubblica Banner Avviso Staff DEV</h4>
-                    <textarea id="notice-input-field" class="form-control" rows="2" placeholder="Scrivi un avviso di test..."></textarea>
-                    <button onclick="publishStaffNotice()" class="btn-save" style="width:100%; margin-top:8px; background:#b45309;">Pubblica Avviso DEV</button>
-                </div>
-
-                <!-- 👥 PANNELLO GESTIONE STAFF -->
-                <div style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0; margin-top:8px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                        <h4 style="font-size:14px; color:#92400e;">👥 Gestione Staff (Database DEV)</h4>
-                        <div style="display:flex; gap:6px;">
-                            <button onclick="openUserModal()" class="add-btn" style="padding:4px 8px; font-size:11px; background:#b45309;">+ Nuovo Utente</button>
-                            <button onclick="loadUsersListForAdmin()" style="background:none; border:none; color:#2563eb; font-size:12px; font-weight:bold; cursor:pointer;">🔄</button>
-                        </div>
-                    </div>
-                    <div id="admin-users-list-container" style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; background:white; padding:8px; border-radius:6px; border:1px solid #e2e8f0;">
-                        <div style="font-size:12px; color:#666; text-align:center;">Caricamento utenti test...</div>
-                    </div>
-                </div>
-
-                <hr style="border:0; border-top:1px solid #eee; margin: 12px 0;">
-                
-                <h4 style="font-size:14px; color:#d97706;">🐛 Segnalazioni Staff Rilevate (DEV)</h4>
-                <div id="admin-bug-reports-container" style="display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto; margin-top:6px; background:#fafafa; padding:8px; border-radius:6px; border:1px solid #e2e8f0;"></div>
-                
-                <hr style="border:0; border-top:1px solid #eee; margin: 12px 0;">
-                <button class="reset-btn" onclick="executeResetSuppliersGuard()">🔒 🔄 Ripristina Fornitori Default (DEV)</button>
-                <button class="btn-danger" onclick="executeResetAllGuard()" style="width:100%; margin-top: 6px;">🔒 ⚠️ RESET TOTALE DATABASE DEV TEST</button>
-            </div>
-        </div>
-
-        <!-- FOOTER FIRMA DEVELOPER -->
-        <footer style="background: linear-gradient(135deg, #78350f, #451a03); color:#fffbe8; text-align:center; padding:16px 14px; font-size:11px; border-top:1px solid #92400e; margin-top:auto; width:100%; position:relative; z-index:80;">
-            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.3.0-DEV</span></div>
-            <div style="margin-top:6px; font-size:11px; color:#ffffff;">
-                Sviluppato da <span style="color:#ffffff; font-weight:bold; background:rgba(0,0,0,0.25); padding:2px 6px; border-radius:4px;">Nicolas Cappiello</span>
-            </div>
-        </footer>
-
-    </div>
-
-    <!-- MODALI UTILITY -->
-    <div class="modal" id="user-edit-modal">
-        <div class="modal-title" id="user-modal-title">👤 Operatore DEV</div>
-        <input type="hidden" id="edit-user-uid">
-        
-        <div class="form-group"><label>Nome e Cognome</label><input type="text" id="user-field-name" class="form-control" placeholder="es. Tester Marco"></div>
-        <div class="form-group"><label>Email</label><input type="email" id="user-field-email" class="form-control" placeholder="es. test@magaripizza.com"></div>
-        <div class="form-group" id="user-field-pass-group"><label>Password (Min. 6 caratteri)</label><input type="password" id="user-field-pass" class="form-control" placeholder="••••••••"></div>
-        <div class="form-group"><label>Ruolo</label>
-            <select id="user-field-role" class="form-control">
-                <option value="operator">👤 Operatore</option>
-                <option value="admin">⭐ Admin</option>
-            </select>
-        </div>
-
-        <div class="modal-actions" style="margin-top:16px;">
-            <button class="btn-cancel" onclick="closeUserModal()">Annulla</button>
-            <button class="btn-save" style="background:#b45309;" onclick="saveUserFromAdmin()">Salva Utente DEV</button>
-        </div>
-    </div>
-
-    <!-- MODALE AUTHENTICATION -->
-    <div class="modal" id="auth-modal">
-        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.3.0</div>
-        <div style="display:flex; justify-content:center; gap:10px; margin-bottom:12px;">
-            <button id="tab-btn-login" onclick="switchAuthTab('login')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #b45309; background:#b45309; color:white;">Login</button>
-            <button id="tab-btn-register" onclick="switchAuthTab('register')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155;">Nuovo Account DEV</button>
-        </div>
-
-        <div id="auth-form-login">
-            <div class="form-group"><label>Email</label><input type="email" id="login-email" class="form-control" placeholder="es. test@magaripizza.com"></div>
-            <div class="form-group">
-                <label>Password</label>
-                <input type="password" id="login-password" class="form-control" placeholder="••••••••">
-            </div>
-            
-            <div style="display:flex; align-items:center; justify-content:space-between; margin:8px 0 10px 0;">
-                <div style="display:flex; align-items:center; gap:6px;">
-                    <input type="checkbox" id="show-login-password" onclick="togglePasswordVisibility('login-password')" style="width:16px; height:16px; accent-color:#b45309; cursor:pointer;">
-                    <label for="show-login-password" style="font-size:12px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">Mostra Password</label>
-                </div>
-                <div style="display:flex; align-items:center; gap:6px;">
-                    <input type="checkbox" id="remember-me-checkbox" checked style="width:16px; height:16px; accent-color:#b45309; cursor:pointer;">
-                    <label for="remember-me-checkbox" style="font-size:12px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">Rimani collegato</label>
-                </div>
-            </div>
-
-            <button class="btn-save" onclick="handleLoginSubmit()" style="width:100%; padding:10px; margin-top:4px; background: linear-gradient(135deg, #b45309, #92400e);">Entra in DEV</button>
-        </div>
-
-        <div id="auth-form-register" style="display:none;">
-            <div class="form-group"><label>Nome e Cognome</label><input type="text" id="reg-name" class="form-control" placeholder="es. Tester Marco"></div>
-            <div class="form-group"><label>Email</label><input type="email" id="reg-email" class="form-control" placeholder="es. test@magaripizza.com"></div>
-            <div class="form-group">
-                <label>Password</label>
-                <input type="password" id="reg-password" class="form-control" placeholder="Min. 6 caratteri">
-            </div>
-            
-            <div style="display:flex; align-items:center; gap:6px; margin:6px 0 10px 0;">
-                <input type="checkbox" id="show-reg-password" onclick="togglePasswordVisibility('reg-password')" style="width:16px; height:16px; accent-color:#b45309; cursor:pointer;">
-                <label for="show-reg-password" style="font-size:12px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">Mostra Password</label>
-            </div>
-
-            <button class="btn-save" onclick="handleRegisterSubmit()" style="width:100%; padding:10px; background: linear-gradient(135deg, #166534, #14532d); margin-top:4px;">Crea Account DEV</button>
-        </div>
-
-        <div class="modal-actions" style="margin-top:12px;"><button class="btn-cancel" onclick="closeAuthModal()" style="width:100%;">Annulla</button></div>
-    </div>
-
-    <div class="modal" id="verify-delivery-modal" style="max-width: 520px;">
-        <div class="modal-title">✍️ Verifica Consegna & Storno (DEV)</div>
-        <div style="font-size: 13px; color: #555; margin-bottom: 10px;">Inserisci le quantità effettivamente ricevute per accreditarle in giacenza DEV.</div>
-        <div id="verify-items-checklist-container" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; margin-bottom:12px; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"></div>
-        <div class="form-group"><label style="font-weight:bold; color:#b45309;">📝 Note / Messaggio (Opzionale):</label><input type="text" id="verify-note-input" class="form-control" placeholder="es. Prova verifica..."></div>
-        <div class="modal-actions"><button class="btn-cancel" onclick="closeVerifyDeliveryModal()">Annulla</button><button class="btn-save" onclick="submitDeliveryVerification()" style="background:#1b5e20;">✅ Conferma e Storna DEV</button></div>
-    </div>
-
-    <div class="modal" id="export-excel-modal">
-        <div class="modal-title">📊 Export Inventory (English Excel - DEV)</div>
-        <div class="form-group"><label>Tipologia Report:</label><select id="export-type-select" class="form-control"><option value="food">🍕 Food & Supplies</option><option value="alcohol">🍷 Alcohol & Beverages</option><option value="all">📦 Full Inventory (Entrambi i Fogli)</option></select></div>
-        <div class="modal-actions"><button class="btn-cancel" onclick="closeExportExcelModal()">Annulla</button><button class="btn-save" style="background-color: var(--excel-green);" onclick="generateAndExportExcel()">Download Excel</button></div>
-    </div>
-
-    <div class="modal" id="summary-modal">
-        <div class="modal-title">📋 Riepilogo Ordine Generato (DEV)</div>
-        <div id="summary-content"></div>
-        <div class="modal-actions" style="margin-top:14px;"><button class="btn-cancel" onclick="closeSummaryModal()">Chiudi</button></div>
-    </div>
-
-    <div class="modal" id="add-modal">
-        <div class="modal-title" id="item-modal-title">Prodotto DEV</div>
-        <input type="hidden" id="edit-item-id">
-        <div class="form-group"><label>Nome</label><input type="text" id="new-name" class="form-control"></div>
-        <div class="form-group"><label>Categoria</label><select id="new-category-select" class="form-control"><option value="Latticini">🧀 Latticini</option><option value="Farine & Secco">🌾 Farine & Secco</option><option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option><option value="Salumi & Carni">🥩 Salumi & Carni</option><option value="Alcolici">🍷 Alcolici</option><option value="Bevande">🥤 Bevande</option><option value="Surgelati">❄️ Surgelati</option><option value="Ortofrutta">🥗 Ortofrutta</option><option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option><option value="Altro">📦 Altro</option></select></div>
-        <div class="form-group"><label>Fornitore</label><select id="new-supplier-select" class="form-control"></select></div>
-        <div style="display:flex; gap:8px;">
-            <div class="form-group" style="flex:1;"><label>Min Vasastan</label><input type="number" id="new-min-vasastan" class="form-control" value="2" min="0"></div>
-            <div class="form-group" style="flex:1;"><label>Min Östermalm</label><input type="number" id="new-min-ostermalm" class="form-control" value="2" min="0"></div>
-        </div>
-        <div style="display:flex; gap:8px;">
-            <div class="form-group" style="flex:1;"><label>Prezzo (SEK)</label><input type="number" step="0.01" id="new-price" class="form-control" value="0"></div>
-            <div class="form-group" style="flex:1;"><label>Unità</label><select id="new-unit" class="form-control"><option value="Bottiglie">Bottiglie</option><option value="Unità">Unità</option><option value="Kg">Kg</option><option value="Litri">Litri</option><option value="Cartoni">Cartoni</option></select></div>
-        </div>
-        <div class="form-group" style="display:flex; align-items:center; gap:8px; margin-top:8px; background:#f8fafc; padding:8px 12px; border-radius:8px; border:1px solid #cbd5e1;">
-            <input type="checkbox" id="new-is-available" checked style="width:18px; height:18px; accent-color:#b45309; cursor:pointer;">
-            <label for="new-is-available" style="font-size:13px; font-weight:600; cursor:pointer; margin-bottom:0; color:#1e293b;">🟢 Prodotto Disponibile dal Fornitore</label>
-        </div>
-        <div class="modal-actions"><button class="btn-cancel" onclick="closeAddModal()">Annulla</button><button class="btn-save" style="background:#b45309;" onclick="saveInventoryItem()">Salva DEV</button></div>
-    </div>
-
-    <!-- MODALE FORNITORE CON SELETTORE PALETTE A 12 COLORI -->
-    <div class="modal" id="add-supplier-modal">
-        <div class="modal-title" id="supplier-modal-title">Fornitore DEV</div>
-        <input type="hidden" id="edit-supplier-id">
-        <input type="hidden" id="supp-color-val" value="#0288d1">
-        
-        <div class="form-group"><label>Nome Fornitore</label><input type="text" id="supp-name" class="form-control"></div>
-        
-        <div class="form-group">
-            <label style="font-weight:bold; color:#b45309;">🎨 Scegli Colore Identificativo:</label>
-            <div id="supplier-color-palette-grid" style="display:grid; grid-template-columns: repeat(6, 1fr); gap:8px; margin-top:6px; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #cbd5e1;"></div>
-        </div>
-
-        <div style="margin-bottom:12px;">
-            <label style="font-size:11px; color:#666;">Anteprima Badge Visivo:</label>
-            <div id="supplier-color-preview-badge" style="padding:6px 12px; border-radius:6px; font-weight:800; font-size:12px; display:inline-block; margin-top:4px;">🚚 Anteprima Fornitore</div>
-        </div>
-
-        <div class="form-group"><label>Telefono</label><input type="tel" id="supp-phone" class="form-control"></div>
-        <div class="form-group"><label>Email</label><input type="email" id="supp-email" class="form-control"></div>
-        <div class="modal-actions"><button class="btn-cancel" onclick="closeAddSupplierModal()">Annulla</button><button class="btn-save" style="background:#b45309;" onclick="saveSupplier()">Salva DEV</button></div>
-    </div>
 
     <style>
         :root {
@@ -543,7 +81,9 @@
         .filter-select, .location-select, .date-picker, .operator-input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #ebd5b3; border-radius: 8px; font-size: 13px; font-weight: 600; background-color: #fefcf6; color: var(--primary-dark); outline: none; width: 100%; text-overflow: ellipsis; }
         
         .add-btn { background: linear-gradient(135deg, #b45309, #92400e); color: white; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; flex-shrink: 0; box-shadow: 0 2px 4px rgba(180,83,9,0.2); }
-        .btn-excel { background: linear-gradient(135deg, #107c41, #0c5e31); color: white; border: none; padding: 12px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-shadow: 0 2px 6px rgba(16, 124, 65, 0.25); }
+        .btn-excel { background: linear-gradient(135deg, #107c41, #0c5e31); color: white; border: none; padding: 11px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-shadow: 0 2px 6px rgba(16, 124, 65, 0.25); }
+        .btn-autofill { background: linear-gradient(135deg, #0369a1, #075985); color: white; border: none; padding: 9px 12px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; width: 100%; box-shadow: 0 2px 5px rgba(3, 105, 161, 0.22); }
+        .btn-transfer { background: linear-gradient(135deg, #6d28d9, #5b21b6); color: white; border: none; padding: 11px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; width: 100%; box-shadow: 0 2px 5px rgba(109, 40, 217, 0.22); }
         .reset-btn { background-color: #fef2f2; color: var(--danger); border: 1px solid #fecaca; padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; width: 100%; }
 
         .star-toggle-btn { 
@@ -596,6 +136,7 @@
         .item-name-box { padding: 10px 12px; border-radius: 8px; display: flex; flex-direction: column; gap: 4px; border-left-width: 4px; border-left-style: solid; background: #faf8f5; }
         .item-name { font-size: 17px; font-weight: 800; color: #1c1917; line-height: 1.25; display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px; }
         .item-subtext { font-size: 12px; color: #78350f; margin-top: 2px; }
+        .item-note-pill { font-size: 11px; font-weight: 700; color: #0369a1; background: #e0f2fe; border: 1px solid #bae6fd; padding: 3px 8px; border-radius: 6px; margin-top: 3px; display: inline-block; }
 
         .stock-warning-badge { display: inline-flex; align-items: center; font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 6px; margin-top: 6px; line-height: 1.3; }
         .stock-warning-badge.alert { background-color: #fef2f2; color: #991b1b; border: 1px solid #fca5a5; }
@@ -616,9 +157,10 @@
         .stock-label-main { font-size: 13px; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; }
         .stock-label-sub { font-size: 11px; font-weight: bold; margin-top: 2px; }
 
-        .action-row-btn { display: flex; gap: 8px; margin-top: 6px; border-top: 1px solid #e7dfd3; padding-top: 8px; }
+        .action-row-btn { display: flex; gap: 6px; margin-top: 6px; border-top: 1px solid #e7dfd3; padding-top: 8px; flex-wrap: wrap; }
         .btn-action-edit { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
         .btn-action-del { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
+        .btn-action-reorder { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
 
         .faq-item-box { background: white; border-radius: 10px; border: 1px solid var(--border); padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
         .faq-question { font-size: 14px; font-weight: 800; color: var(--primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
@@ -680,8 +222,536 @@
 
         .badge-notification { background: var(--danger); color: white; border-radius: 12px; font-size: 11px; font-weight: 800; padding: 2px 8px; display: inline-block; }
     </style>
+</head>
+<body>
+
+    <div id="toast-notification" class="toast-notification"></div>
+    
+    <!-- CONTENITORE NOTIFICHE REALTIME PERSISTENTI (IN ALTO AL CENTRO) -->
+    <div id="realtime-user-toast-container" style="position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 99999; display: flex; flex-direction: column; gap: 8px; width: 92%; max-width: 410px;"></div>
+
+    <!-- SELEZIONE SEDE GUARD -->
+    <div class="page-lock-banner" id="location-guard-banner" style="display: flex; position: fixed; z-index: 3000; padding-top: 90px;">
+        <div class="page-lock-box" style="max-width: 340px;">
+            <div style="font-size: 32px; margin-bottom: 8px;">🧪</div>
+            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.3.6)</h3>
+            <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Ambiente di test isolato (<b>magari-app-dev</b>). Seleziona il locale per iniziare.</p>
+            <div id="quick-resume-location-box" style="display:none; margin-bottom: 10px;">
+                <button id="btn-quick-resume-loc" class="btn-save" style="width:100%; padding: 12px; font-size: 14px; background: linear-gradient(135deg, #b45309, #78350f); border: 2px solid #fde68a;" onclick="resumeLastLocation()">⚡ Riprendi Ultima Sede</button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px;">
+                <button class="btn-save" style="padding: 12px; font-size: 14px; background: linear-gradient(135deg, #064e3b, #043927);" onclick="setActiveLocation('Vasastan (Sankt Eriksgatan 110)')">📍 Vasastan<br><span style="font-size:10px; opacity:0.8;">Sankt Eriksgatan 110</span></button>
+                <button class="btn-save" style="padding: 12px; font-size: 14px; background: linear-gradient(135deg, #166534, #14532d);" onclick="setActiveLocation('Östermalm (Styrmansgatan 52)')">📍 Östermalm<br><span style="font-size:10px; opacity:0.8;">Styrmansgatan 52</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <div class="overlay" id="overlay" onclick="closeAll()"></div>
+
+        <!-- DRAWER MENU -->
+        <div class="drawer" id="drawer">
+            <div class="drawer-header" style="text-align: center;">
+                <img src="logo-header.png" alt="Magari Logo" style="max-width: 170px; height: auto; margin-bottom: 4px;" onerror="this.style.display='none'; document.getElementById('drawer-text-fallback').style.display='block';">
+                <div id="drawer-text-fallback" class="brand-title" style="display:none; font-size: 24px;">MAGARI</div>
+                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.3.6</div>
+            </div>
+
+            <!-- USER ACCOUNT BANNER NELLO MENU -->
+            <div id="drawer-user-box" style="background:#fefbf3; padding:10px; border-radius:10px; margin-bottom:12px; text-align:center; border:1px solid #f3e8d2; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
+                <div id="user-status-text" style="font-size:12px; font-weight:bold; color:#92400e;">👁️ Modalità Lettura (Guest)</div>
+                <button id="btn-auth-action" onclick="openAuthModal()" class="btn-save" style="width:100%; margin-top:6px; padding:6px; font-size:12px; background: linear-gradient(135deg, #2563eb, #1d4ed8);">🔑 Accedi / Registrati</button>
+            </div>
+
+            <ul class="drawer-menu">
+                <li onclick="navigateTo('ordini')">
+                    <span>🛒 Ordini</span>
+                    <span id="cart-badge-drawer" class="badge-notification" style="display:none; background:#b45309;">0</span>
+                </li>
+                <li onclick="navigateTo('scorte')">📦 Scorte (Giacenze)</li>
+                <li onclick="navigateTo('storico')">
+                    <span>📜 Storico Ordini</span>
+                    <span id="history-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
+                </li>
+                <li onclick="navigateTo('magazzino')">🛠️ Magazzino <span id="lock-icon-magazzino">🔒</span></li>
+                <li onclick="navigateTo('fornitori')">🚚 Fornitori <span id="lock-icon-fornitori">🔒</span></li>
+                <li onclick="navigateTo('sprechi')">📊 Report Consumi <span id="lock-icon-sprechi">🔒</span></li>
+                <li onclick="navigateTo('faq')" style="color:#2563eb; font-weight:bold;">❓ Guida & FAQ</li>
+                <li onclick="navigateTo('bugreport')" style="color:#d97706; font-weight:bold;">🐛 Segnala Bug & Feedback</li>
+                <li onclick="navigateTo('impostazioni')">
+                    <span>⚙️ Impostazioni <span id="lock-icon-impostazioni">🔒</span></span>
+                    <span id="bug-badge-settings" class="badge-notification" style="display:none; background:#d97706;">0</span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="header">
+            <button class="menu-btn" onclick="toggleMenu()">☰</button>
+            <div class="header-brand-text">
+                <img src="logo-header.png" alt="Magari" style="height: 34px; width: auto;" onerror="this.style.display='none'; document.getElementById('header-text-fallback').style.display='block';">
+                <div id="header-text-fallback" class="brand-title" style="display:none;">MAGARI</div>
+                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.3.6</div>
+            </div>
+            <div class="page-badge" id="page-title">Ordini DEV</div>
+        </div>
+
+        <!-- BANNER AVVISI STAFF -->
+        <div id="staff-notice-banner" style="display:none; background: linear-gradient(135deg, #fffcf5, #fef3c7); border-left:4px solid #f59e0b; border-bottom:1px solid #fde68a; padding:12px 16px; margin:10px 12px; border-radius:10px; box-shadow:0 3px 8px rgba(0,0,0,0.04);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="font-size:11px; font-weight:800; background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:12px; border:1px solid #fde68a;">📢 COMUNICAZIONE DEV</span>
+                </div>
+                <button id="btn-delete-notice" onclick="deleteNoticeFromDb()" style="display:none; background:#fee2e2; border:1px solid #fca5a5; color:#991b1b; font-size:10px; font-weight:bold; padding:3px 8px; border-radius:12px; cursor:pointer;">🗑️ Rimuovi</button>
+            </div>
+            <div id="staff-notice-text" style="font-size:14px; font-weight:800; color:#1e293b; line-height:1.35; margin-top:4px;"></div>
+            <div id="staff-notice-meta" style="font-size:11px; color:#78350f; margin-top:6px; font-weight:500;"></div>
+        </div>
+
+        <div class="location-active-banner" id="active-location-banner" style="display: none;">
+            <span id="active-location-text">📍 Sede DEV: Non selezionata</span>
+            <button onclick="promptChangeLocation()" style="background: white; border: 1px solid #b45309; color: #b45309; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">Cambia Sede</button>
+        </div>
+
+        <!-- 1. ORDINI -->
+        <div id="view-ordini" class="view-section active">
+            <div class="top-bar-container">
+                <div style="display:flex; align-items:center; width: 100%;">
+                    <input type="text" id="order-operator-name" class="operator-input" placeholder="👤 Operatore Autenticato" readonly style="background:#e2e8f0;">
+                </div>
+                <div style="display: flex; gap: 8px; align-items: center; width: 100%;">
+                    <label style="font-size: 12px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; flex-shrink: 0;">🚚 Consegna:</label>
+                    <input type="date" id="order-date-picker" class="date-picker">
+                </div>
+                <div style="display: flex; gap: 8px; width: 100%;">
+                    <select id="filter-order-category" class="filter-select" onchange="filterOrderItems()">
+                        <option value="">📂 Categorie</option>
+                        <option value="FAVORITES" style="font-weight:bold; color:#b45309; background:#fef3c7;">⭐ Solo Preferiti</option>
+                        <option value="Latticini">🧀 Latticini</option>
+                        <option value="Farine & Secco">🌾 Farine & Secco</option>
+                        <option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option>
+                        <option value="Salumi & Carni">🥩 Salumi & Carni</option>
+                        <option value="Alcolici">🍷 Alcolici</option>
+                        <option value="Bevande">🥤 Bevande</option>
+                        <option value="Surgelati">❄️ Surgelati</option>
+                        <option value="Ortofrutta">🥗 Ortofrutta</option>
+                        <option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option>
+                        <option value="Altro">📦 Altro</option>
+                    </select>
+                    <select id="filter-order-supplier" class="filter-select" onchange="filterOrderItems()"><option value="">🚚 Tutti i Fornitori</option></select>
+                </div>
+                <div style="display: flex; gap: 8px; width: 100%;">
+                    <select id="sort-order-select" class="filter-select" onchange="filterOrderItems()">
+                        <option value="name-asc" selected>🔤 Nome (A-Z)</option>
+                        <option value="low-stock">🚨 Prima Scorte Basse</option>
+                    </select>
+                </div>
+                <button class="btn-autofill" onclick="autoFillLowStockOrders()">⚡ Riempi Sotto-Scorta Automatico</button>
+                <div class="search-row"><input type="text" id="search-order-input" class="search-input" placeholder="Cerca prodotto DEV..." oninput="filterOrderItems()"></div>
+            </div>
+            <div class="content-list" id="order-list"></div>
+            <div class="sticky-checkout-container"><button class="btn-checkout" onclick="generateOrderSummary()">📋 Genera Riepilogo Ordine (DEV)</button></div>
+        </div>
+
+        <!-- 2. SCORTE -->
+        <div id="view-scorte" class="view-section">
+            <div class="top-bar-container">
+                <div style="display:flex; align-items:center; width: 100%;">
+                    <input type="text" id="stock-operator-name" class="operator-input" placeholder="✍️ Operatore Autenticato" readonly style="background:#e2e8f0;">
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; width: 100%;">
+                    <button class="btn-excel" style="flex:1;" onclick="promptExportExcelModal()">📊 Export Excel</button>
+                    <button class="btn-transfer" style="flex:1;" onclick="openTransferModal()">🔄 Trasferisci tra Sedi</button>
+                </div>
+                <button class="reset-btn" onclick="executeResetStockGuard()">🔒 🔄 Azzera Giacenze Sede Attiva (DEV)</button>
+                <div style="display: flex; gap: 8px; width: 100%;">
+                    <select id="filter-stock-category" class="filter-select" onchange="filterStockItems()">
+                        <option value="">📂 Categorie</option>
+                        <option value="FAVORITES" style="font-weight:bold; color:#b45309; background:#fef3c7;">⭐ Solo Preferiti</option>
+                        <option value="Latticini">🧀 Latticini</option>
+                        <option value="Farine & Secco">🌾 Farine & Secco</option>
+                        <option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option>
+                        <option value="Salumi & Carni">🥩 Salumi & Carni</option>
+                        <option value="Alcolici">🍷 Alcolici</option>
+                        <option value="Bevande">🥤 Bevande</option>
+                        <option value="Surgelati">❄️ Surgelati</option>
+                        <option value="Ortofrutta">🥗 Ortofrutta</option>
+                        <option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option>
+                        <option value="Altro">📦 Altro</option>
+                    </select>
+                    <select id="filter-stock-supplier" class="filter-select" onchange="filterStockItems()"><option value="">🚚 Tutti i Fornitori</option></select>
+                </div>
+                <div style="display: flex; gap: 8px; width: 100%;">
+                    <select id="sort-stock-select" class="filter-select" onchange="filterStockItems()">
+                        <option value="name-asc" selected>🔤 Nome (A-Z)</option>
+                        <option value="low-stock">🚨 Prima Scorte Basse</option>
+                        <option value="stock-asc">📉 Quantità Crescente</option>
+                        <option value="last-update">🕒 Ultima Modifica (Recenti)</option>
+                    </select>
+                </div>
+                <div class="search-row"><input type="text" id="search-stock-input" class="search-input" placeholder="Cerca alimento in scorta DEV..." oninput="filterStockItems()"></div>
+            </div>
+            <div class="content-list" id="stock-list"></div>
+        </div>
+
+        <!-- 3. STORICO ORDINI -->
+        <div id="view-storico" class="view-section">
+            <div class="top-bar-container">
+                <button class="reset-btn" onclick="executeClearHistoryGuard()">🔒 🗑️ Svuota Tutto lo Storico Ordini (DEV)</button>
+                <div style="font-size:12px; font-weight:700; color:#92400e; background:#fefbf3; padding:8px 12px; border-radius:8px; border:1px solid #f3e8d2;">
+                    📍 Ultimi 40 ordini per Sede Attiva (Usa <b>🔁 Riordina</b> per ricaricare il carrello)
+                </div>
+                <input type="text" id="search-history-input" class="search-input" placeholder="Cerca nello storico DEV..." oninput="filterHistoryItems()">
+            </div>
+            <div class="content-list" id="history-list"></div>
+        </div>
+
+        <!-- 4. MAGAZZINO (SOLO ADMIN) -->
+        <div id="view-magazzino" class="view-section">
+            <div class="page-lock-banner" id="lock-banner-magazzino">
+                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
+            </div>
+            <div class="top-bar-container">
+                <div style="font-size:11px; background:#fef3c7; color:#92400e; padding:6px 10px; border-radius:6px; font-weight:600; border:1px solid #fde68a;">
+                    ⭐ <b>Preferiti, Note & Blocco Ordini per Sede:</b> Usa i pulsanti per bloccare/sbloccare singolarmente <b>Vasastan</b> e <b>Östermalm</b>.
+                </div>
+                <div style="display: flex; gap: 8px; width: 100%;">
+                    <select id="filter-inventory-category" class="filter-select" onchange="filterItems()">
+                        <option value="">📂 Categorie</option>
+                        <option value="FAVORITES" style="font-weight:bold; color:#b45309; background:#fef3c7;">⭐ Solo Preferiti</option>
+                        <option value="Latticini">🧀 Latticini</option>
+                        <option value="Farine & Secco">🌾 Farine & Secco</option>
+                        <option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option>
+                        <option value="Salumi & Carni">🥩 Salumi & Carni</option>
+                        <option value="Alcolici">🍷 Alcolici</option>
+                        <option value="Bevande">🥤 Bevande</option>
+                        <option value="Surgelati">❄️ Surgelati</option>
+                        <option value="Ortofrutta">🥗 Ortofrutta</option>
+                        <option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option>
+                        <option value="Altro">📦 Altro</option>
+                    </select>
+                    <select id="filter-inventory-supplier" class="filter-select" onchange="filterItems()"><option value="">🚚 Tutti i Fornitori</option></select>
+                </div>
+                <div class="search-row"><input type="text" id="search-input" class="search-input" placeholder="Cerca in anagrafica DEV..." oninput="filterItems()"><button class="add-btn" style="background:#b45309;" onclick="openAddModal()">+ Nuovo</button></div>
+            </div>
+            <div class="content-list" id="inventory-list"></div>
+        </div>
+
+        <!-- 5. FORNITORI (SOLO ADMIN) -->
+        <div id="view-fornitori" class="view-section">
+            <div class="page-lock-banner" id="lock-banner-fornitori">
+                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
+            </div>
+            <div class="top-bar-container">
+                <div style="font-size:11px; background:#e0f2fe; color:#0369a1; padding:6px 10px; border-radius:6px; font-weight:600; border:1px solid #bae6fd;">
+                    ↕️ <b>Ordinamento Fornitori:</b> Usa le frecce ⬆️ ⬇️ per riposizionare i fornitori in alto nei menu.
+                </div>
+                <div class="search-row"><input type="text" id="search-supplier-input" class="search-input" placeholder="Cerca fornitore DEV..." oninput="filterSuppliers()"><button class="add-btn" style="background:#b45309;" onclick="openAddSupplierModal()">+ Fornitore</button></div>
+            </div>
+            <div class="content-list" id="suppliers-list"></div>
+        </div>
+
+        <!-- 6. REPORT CONSUMI (SOLO ADMIN) -->
+        <div id="view-sprechi" class="view-section">
+            <div class="page-lock-banner" id="lock-banner-sprechi">
+                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
+            </div>
+            <div class="top-bar-container">
+                <div class="form-group">
+                    <label>Periodo Report:</label>
+                    <select id="report-period-type" class="form-control" onchange="toggleReportPeriodInputs()">
+                        <option value="total">Totale Storico Ordini</option>
+                        <option value="month" selected>Mese Specifico</option>
+                        <option value="stock">Giacenze Attuali</option>
+                    </select>
+                </div>
+                <div class="form-group" id="report-month-select-group">
+                    <label>Mese:</label>
+                    <input type="month" id="report-month-picker" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label style="font-weight:bold; color:#b45309;">📊 Modalità di Raggruppamento:</label>
+                    <select id="report-group-mode" class="form-control" style="border:1px solid #b45309; font-weight:bold; background:#fefbf3; color:#78350f;">
+                        <option value="category">📂 Raggruppa per Categoria (Food / Beverage)</option>
+                        <option value="supplier">🚚 Raggruppa per Fornitore</option>
+                    </select>
+                </div>
+                <button class="btn-save" onclick="generateRealReport()" style="width:100%; padding:12px; font-size:15px; font-weight:bold; background:#b45309;">📋 Genera Report Consumi (DEV)</button>
+            </div>
+            <div id="report-results-container" style="display:none; padding:16px;">
+                <h3 id="report-title-display" style="font-size:15px; font-weight:800; margin-bottom:12px; color:#b45309; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;"></h3>
+                <div id="report-dynamic-content"></div>
+                <div id="grand-total-report-box" style="margin-top:16px; padding:14px; background:#78350f; color:white; border-radius:10px; font-weight:800; font-size:16px; text-align:right; box-shadow:0 4px 12px rgba(0,0,0,0.15);"></div>
+            </div>
+        </div>
+
+        <!-- 7. FAQ & GUIDA RAPIDA -->
+        <div id="view-faq" class="view-section">
+            <div class="top-bar-container">
+                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.3.6)</div>
+                <div style="font-size:12px; color:var(--text-secondary);">Manuale operativo ed elenco funzionalità testate in DEV.</div>
+            </div>
+            <div class="content-list">
+                <div class="faq-item-box">
+                    <div class="faq-question">🧪 1. Ambiente Isolato DEV</div>
+                    <div class="faq-answer">
+                        Collegato al database Firebase di prova <b>magari-app-dev</b>. Qualsiasi modifica effettuata qui non tocca i dati reali di produzione.
+                    </div>
+                </div>
+                <div class="faq-item-box">
+                    <div class="faq-question">⛔ 2. Blocco Ordini separato per Sede</div>
+                    <div class="faq-answer">
+                        In <b>Magazzino</b> puoi bloccare o sbloccare un articolo separatamente per <b>Vasastan</b> o <b>Östermalm</b>. Nel locale bloccato l'articolo mostra <b>⛔ NON ORDINABILE</b>.
+                    </div>
+                </div>
+                <div class="faq-item-box">
+                    <div class="faq-question">⚡ 3. Riempi Sotto-Scorta & Riordina</div>
+                    <div class="faq-answer">
+                        In <b>Ordini</b> premi <b>⚡ Riempi Sotto-Scorta Automatico</b> per impostare subito le quantità mancanti rispetto alla scorta minima, oppure usa <b>🔁 Riordina</b> nello <b>Storico</b> per ripetere un ordine precedente.
+                    </div>
+                </div>
+                <div class="faq-item-box">
+                    <div class="faq-question">🔄 4. Trasferimento Merce tra Sedi</div>
+                    <div class="faq-answer">
+                        In <b>Scorte</b> usa <b>🔄 Trasferisci tra Sedi</b> per registrare spostamenti di merce tra Vasastan e Östermalm aggiornando entrambe le giacenze in un solo passaggio.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 8. SEGNALA BUG -->
+        <div id="view-bugreport" class="view-section">
+            <div class="top-bar-container">
+                <div style="font-size:16px; font-weight:800; color:#d97706;">🐛 Segnala Bug o Feedback (DEV)</div>
+            </div>
+            <div style="padding:16px;">
+                <div class="form-group"><label>Sede Rilevata</label><input type="text" id="bug-location-display" class="form-control" readonly style="background:#f1f5f9; font-weight:bold;"></div>
+                <div class="form-group"><label>Operatore</label><input type="text" id="bug-operator-input" class="form-control" readonly style="background:#f1f5f9; font-weight:bold;"></div>
+                <div class="form-group"><label>Tipo di Segnalazione</label><select id="bug-type-select" class="form-control"><option value="🐛 Errore Tecnico / Bug App">🐛 Errore Tecnico / Bug App</option><option value="🧀 Errore Dati">🧀 Errore Dati</option><option value="💡 Suggerimento">💡 Suggerimento</option></select></div>
+                <div class="form-group"><label>Descrizione</label><textarea id="bug-desc-input" class="form-control" rows="4" placeholder="Descrivi il test o il problema..."></textarea></div>
+                <button class="btn-save" onclick="submitBugReport()" style="width:100%; padding:12px; background: linear-gradient(135deg, #d97706, #b45309);">🚀 Invia Segnalazione DEV</button>
+            </div>
+        </div>
+
+        <!-- 9. IMPOSTAZIONI -->
+        <div id="view-impostazioni" class="view-section">
+            <div class="page-lock-banner" id="lock-banner-impostazioni">
+                <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
+            </div>
+            <div class="settings-card">
+                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.3.6)</h3>
+
+                <!-- PUBBLICAZIONE AVVISO STAFF -->
+                <div style="background:#fefbf3; border:1px solid #f3e8d2; padding:12px; border-radius:10px; margin-top:8px;">
+                    <h4 style="font-size:14px; color:#92400e; margin-bottom:6px;">📢 Pubblica Banner Avviso Staff DEV</h4>
+                    <textarea id="notice-input-field" class="form-control" rows="2" placeholder="Scrivi un avviso di test..."></textarea>
+                    <button onclick="publishStaffNotice()" class="btn-save" style="width:100%; margin-top:8px; background:#b45309;">Pubblica Avviso DEV</button>
+                </div>
+
+                <!-- 👥 PANNELLO GESTIONE STAFF -->
+                <div style="background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #e2e8f0; margin-top:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <h4 style="font-size:14px; color:#92400e;">👥 Gestione Staff (Database DEV)</h4>
+                        <div style="display:flex; gap:6px;">
+                            <button onclick="openUserModal()" class="add-btn" style="padding:4px 8px; font-size:11px; background:#b45309;">+ Nuovo Utente</button>
+                            <button onclick="loadUsersListForAdmin()" style="background:none; border:none; color:#2563eb; font-size:12px; font-weight:bold; cursor:pointer;">🔄</button>
+                        </div>
+                    </div>
+                    <div id="admin-users-list-container" style="display:flex; flex-direction:column; gap:8px; max-height:280px; overflow-y:auto; background:white; padding:8px; border-radius:6px; border:1px solid #e2e8f0;">
+                        <div style="font-size:12px; color:#666; text-align:center;">Caricamento utenti test...</div>
+                    </div>
+                </div>
+
+                <hr style="border:0; border-top:1px solid #eee; margin: 12px 0;">
+                
+                <h4 style="font-size:14px; color:#d97706;">🐛 Segnalazioni Staff Rilevate (DEV)</h4>
+                <div id="admin-bug-reports-container" style="display:flex; flex-direction:column; gap:8px; max-height:300px; overflow-y:auto; margin-top:6px; background:#fafafa; padding:8px; border-radius:6px; border:1px solid #e2e8f0;"></div>
+                
+                <hr style="border:0; border-top:1px solid #eee; margin: 12px 0;">
+                <button class="reset-btn" onclick="executeResetSuppliersGuard()">🔒 🔄 Ripristina Fornitori Default (DEV)</button>
+                <button class="btn-danger" onclick="executeResetAllGuard()" style="width:100%; margin-top: 6px;">🔒 ⚠️ RESET TOTALE DATABASE DEV TEST</button>
+            </div>
+        </div>
+
+        <!-- FOOTER FIRMA DEVELOPER -->
+        <footer style="background: linear-gradient(135deg, #78350f, #451a03); color:#fffbe8; text-align:center; padding:16px 14px; font-size:11px; border-top:1px solid #92400e; margin-top:auto; width:100%; position:relative; z-index:80;">
+            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.3.6-DEV</span></div>
+            <div style="margin-top:6px; font-size:11px; color:#ffffff;">
+                Sviluppato da <span style="color:#ffffff; font-weight:bold; background:rgba(0,0,0,0.25); padding:2px 6px; border-radius:4px;">Nicolas Cappiello</span>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- MODALI UTILITY -->
+    <div class="modal" id="user-edit-modal">
+        <div class="modal-title" id="user-modal-title">👤 Operatore DEV</div>
+        <input type="hidden" id="edit-user-uid">
+        
+        <div class="form-group"><label>Nome e Cognome</label><input type="text" id="user-field-name" class="form-control" placeholder="es. Tester Marco"></div>
+        <div class="form-group"><label>Email</label><input type="email" id="user-field-email" class="form-control" placeholder="es. test@magaripizza.com"></div>
+        <div class="form-group" id="user-field-pass-group"><label>Password (Min. 6 caratteri)</label><input type="password" id="user-field-pass" class="form-control" placeholder="••••••••"></div>
+        <div class="form-group"><label>Ruolo</label>
+            <select id="user-field-role" class="form-control">
+                <option value="operator">👤 Operatore</option>
+                <option value="admin">⭐ Admin</option>
+            </select>
+        </div>
+
+        <div class="modal-actions" style="margin-top:16px;">
+            <button class="btn-cancel" onclick="closeUserModal()">Annulla</button>
+            <button class="btn-save" style="background:#b45309;" onclick="saveUserFromAdmin()">Salva Utente DEV</button>
+        </div>
+    </div>
+
+    <!-- MODALE AUTHENTICATION (ACCESSO RAPIDO 1-TAP) -->
+    <div class="modal" id="auth-modal">
+        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.3.6</div>
+        <div style="display:flex; justify-content:center; gap:10px; margin-bottom:12px;">
+            <button id="tab-btn-login" onclick="switchAuthTab('login')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #b45309; background:#b45309; color:white;">Login</button>
+            <button id="tab-btn-register" onclick="switchAuthTab('register')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155;">Nuovo Account DEV</button>
+        </div>
+
+        <div id="auth-form-login">
+            <div class="form-group"><label>Email</label><input type="email" id="login-email" class="form-control" placeholder="es. test@magaripizza.com"></div>
+            <div class="form-group" style="margin-bottom:6px;">
+                <label>Password</label>
+                <input type="password" id="login-password" class="form-control" placeholder="••••••••">
+            </div>
+            
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:8px 0 10px 0;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <input type="checkbox" id="show-login-password" onclick="togglePasswordVisibility('login-password')" style="width:16px; height:16px; accent-color:#b45309; cursor:pointer;">
+                    <label for="show-login-password" style="font-size:12px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">Mostra Password</label>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <input type="checkbox" id="remember-credentials-checkbox" checked style="width:16px; height:16px; accent-color:#b45309; cursor:pointer;">
+                    <label for="remember-credentials-checkbox" style="font-size:12px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">Accesso Rapido</label>
+                </div>
+            </div>
+
+            <button class="btn-save" onclick="handleLoginSubmit()" style="width:100%; padding:10px; margin-top:4px; background: linear-gradient(135deg, #b45309, #92400e);">Entra in DEV</button>
+            <button id="btn-forget-credentials" onclick="clearSavedCredentials()" style="display:none; width:100%; margin-top:8px; background:none; border:none; color:#dc2626; font-size:11px; font-weight:bold; text-decoration:underline; cursor:pointer;">🗑️ Rimuovi credenziali salvate da questo dispositivo</button>
+        </div>
+
+        <div id="auth-form-register" style="display:none;">
+            <div class="form-group"><label>Nome e Cognome</label><input type="text" id="reg-name" class="form-control" placeholder="es. Tester Marco"></div>
+            <div class="form-group"><label>Email</label><input type="email" id="reg-email" class="form-control" placeholder="es. test@magaripizza.com"></div>
+            <div class="form-group" style="margin-bottom:6px;">
+                <label>Password</label>
+                <input type="password" id="reg-password" class="form-control" placeholder="Min. 6 caratteri">
+            </div>
+            
+            <div style="display:flex; align-items:center; gap:6px; margin:6px 0 10px 0;">
+                <input type="checkbox" id="show-reg-password" onclick="togglePasswordVisibility('reg-password')" style="width:16px; height:16px; accent-color:#b45309; cursor:pointer;">
+                <label for="show-reg-password" style="font-size:12px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">Mostra Password</label>
+            </div>
+
+            <button class="btn-save" onclick="handleRegisterSubmit()" style="width:100%; padding:10px; background: linear-gradient(135deg, #166534, #14532d); margin-top:4px;">Crea Account DEV</button>
+        </div>
+
+        <div class="modal-actions" style="margin-top:12px;"><button class="btn-cancel" onclick="closeAuthModal()" style="width:100%;">Annulla</button></div>
+    </div>
+
+    <!-- MODALE TRASFERIMENTO MERCE TRA SEDI -->
+    <div class="modal" id="transfer-stock-modal" style="max-width: 500px;">
+        <div class="modal-title">🔄 Trasferimento Merce tra Sedi (DEV)</div>
+        <div class="form-group">
+            <label style="font-weight:bold;">Direzione Trasferimento:</label>
+            <select id="transfer-direction" class="form-control" onchange="updateTransferStockPreview()">
+                <option value="vas_to_ost">📍 Vasastan ➡️ Östermalm</option>
+                <option value="ost_to_vas">📍 Östermalm ➡️ Vasastan</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label style="font-weight:bold;">Seleziona Prodotto:</label>
+            <select id="transfer-product-select" class="form-control" onchange="updateTransferStockPreview()"></select>
+        </div>
+        <div id="transfer-stock-preview" style="background:#fefbf3; border:1px solid #f3e8d2; padding:8px 12px; border-radius:8px; font-size:12px; color:#78350f; margin-bottom:12px;"></div>
+        <div class="form-group">
+            <label style="font-weight:bold;">Quantità da Trasferire:</label>
+            <input type="number" step="0.1" min="0.1" id="transfer-qty-input" class="form-control" placeholder="es. 2">
+        </div>
+        <div class="form-group">
+            <label>Note (Opzionale):</label>
+            <input type="text" id="transfer-note-input" class="form-control" placeholder="es. Emergenza servizio venerdì">
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeTransferModal()">Annulla</button>
+            <button class="btn-save" style="background:#6d28d9;" onclick="submitStockTransfer()">✅ Conferma Trasferimento</button>
+        </div>
+        <hr style="border:0; border-top:1px solid #e7dfd3; margin:14px 0;">
+        <div style="font-size:12px; font-weight:800; color:#78350f; margin-bottom:6px;">🕒 Ultimi Trasferimenti Registrati:</div>
+        <div id="recent-transfers-list" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:11px;"></div>
+    </div>
+
+    <div class="modal" id="verify-delivery-modal" style="max-width: 520px;">
+        <div class="modal-title">✍️ Verifica Consegna & Storno (DEV)</div>
+        <div style="font-size: 13px; color: #555; margin-bottom: 10px;">Inserisci le quantità effettivamente ricevute per accreditarle in giacenza DEV.</div>
+        <div id="verify-items-checklist-container" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; margin-bottom:12px; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"></div>
+        <div class="form-group"><label style="font-weight:bold; color:#b45309;">📝 Note / Messaggio (Opzionale):</label><input type="text" id="verify-note-input" class="form-control" placeholder="es. Prova verifica..."></div>
+        <div class="modal-actions"><button class="btn-cancel" onclick="closeVerifyDeliveryModal()">Annulla</button><button class="btn-save" onclick="submitDeliveryVerification()" style="background:#1b5e20;">✅ Conferma e Storna DEV</button></div>
+    </div>
+
+    <div class="modal" id="export-excel-modal">
+        <div class="modal-title">📊 Export Inventory (English Excel - DEV)</div>
+        <div class="form-group"><label>Tipologia Report:</label><select id="export-type-select" class="form-control"><option value="food">🍕 Food & Supplies</option><option value="alcohol">🍷 Alcohol & Beverages</option><option value="all">📦 Full Inventory (Entrambi i Fogli)</option></select></div>
+        <div class="modal-actions"><button class="btn-cancel" onclick="closeExportExcelModal()">Annulla</button><button class="btn-save" style="background-color: var(--excel-green);" onclick="generateAndExportExcel()">Download Excel</button></div>
+    </div>
+
+    <div class="modal" id="summary-modal">
+        <div class="modal-title">📋 Riepilogo Ordine Generato (DEV)</div>
+        <div id="summary-content"></div>
+        <div class="modal-actions" style="margin-top:14px;"><button class="btn-cancel" onclick="closeSummaryModal()">Chiudi</button></div>
+    </div>
+
+    <div class="modal" id="add-modal">
+        <div class="modal-title" id="item-modal-title">Prodotto DEV</div>
+        <input type="hidden" id="edit-item-id">
+        <div class="form-group"><label>Nome</label><input type="text" id="new-name" class="form-control"></div>
+        <div class="form-group"><label>Categoria</label><select id="new-category-select" class="form-control"><option value="Latticini">🧀 Latticini</option><option value="Farine & Secco">🌾 Farine & Secco</option><option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option><option value="Salumi & Carni">🥩 Salumi & Carni</option><option value="Alcolici">🍷 Alcolici</option><option value="Bevande">🥤 Bevande</option><option value="Surgelati">❄️ Surgelati</option><option value="Ortofrutta">🥗 Ortofrutta</option><option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option><option value="Altro">📦 Altro</option></select></div>
+        <div class="form-group"><label>Fornitore</label><select id="new-supplier-select" class="form-control"></select></div>
+        <div style="display:flex; gap:8px;">
+            <div class="form-group" style="flex:1;"><label>Min Vasastan</label><input type="number" id="new-min-vasastan" class="form-control" value="2" min="0"></div>
+            <div class="form-group" style="flex:1;"><label>Min Östermalm</label><input type="number" id="new-min-ostermalm" class="form-control" value="2" min="0"></div>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <div class="form-group" style="flex:1;"><label>Prezzo (SEK)</label><input type="number" step="0.01" id="new-price" class="form-control" value="0"></div>
+            <div class="form-group" style="flex:1;"><label>Unità</label><select id="new-unit" class="form-control"><option value="Bottiglie">Bottiglie</option><option value="Unità">Unità</option><option value="Kg">Kg</option><option value="Litri">Litri</option><option value="Cartoni">Cartoni</option></select></div>
+        </div>
+        <div class="form-group">
+            <label>📝 Note Operative (Opzionale)</label>
+            <input type="text" id="new-note" class="form-control" placeholder="es. Cartone da 6 pz, ordinare entro martedì...">
+        </div>
+        <div class="modal-actions"><button class="btn-cancel" onclick="closeAddModal()">Annulla</button><button class="btn-save" style="background:#b45309;" onclick="saveInventoryItem()">Salva DEV</button></div>
+    </div>
+
+    <!-- MODALE FORNITORE CON SELETTORE PALETTE A 12 COLORI -->
+    <div class="modal" id="add-supplier-modal">
+        <div class="modal-title" id="supplier-modal-title">Fornitore DEV</div>
+        <input type="hidden" id="edit-supplier-id">
+        <input type="hidden" id="supp-color-val" value="#0288d1">
+        
+        <div class="form-group"><label>Nome Fornitore</label><input type="text" id="supp-name" class="form-control"></div>
+        
+        <div class="form-group">
+            <label style="font-weight:bold; color:#b45309;">🎨 Scegli Colore Identificativo:</label>
+            <div id="supplier-color-palette-grid" style="display:grid; grid-template-columns: repeat(6, 1fr); gap:8px; margin-top:6px; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #cbd5e1;"></div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+            <label style="font-size:11px; color:#666;">Anteprima Badge Visivo:</label>
+            <div id="supplier-color-preview-badge" style="padding:6px 12px; border-radius:6px; font-weight:800; font-size:12px; display:inline-block; margin-top:4px;">🚚 Anteprima Fornitore</div>
+        </div>
+
+        <div class="form-group"><label>Telefono</label><input type="tel" id="supp-phone" class="form-control"></div>
+        <div class="form-group"><label>Email</label><input type="email" id="supp-email" class="form-control"></div>
+        <div class="modal-actions"><button class="btn-cancel" onclick="closeAddSupplierModal()">Annulla</button><button class="btn-save" style="background:#b45309;" onclick="saveSupplier()">Salva DEV</button></div>
+    </div>
+
     <script type="module">
-        // 1. DEREGISTRAZIONE SERVICE WORKER
+        // ====================================================================
+        // [SEZIONE 1: INIZIALIZZAZIONE FIREBASE DEV - magari-app-dev]
+        // ====================================================================
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(registrations => {
                 for (let registration of registrations) {
@@ -690,7 +760,6 @@
             });
         }
 
-        // 2. MODULI FIREBASE SDKS
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { 
             getAuth, 
@@ -699,7 +768,6 @@
             signOut, 
             onAuthStateChanged,
             setPersistence,
-            browserLocalPersistence,
             browserSessionPersistence
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
         import { 
@@ -714,7 +782,9 @@
             deleteDoc, 
             writeBatch,
             query,
-            where
+            where,
+            orderBy,
+            limit
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
         // CONFIGURAZIONE FIREBASE AMBIENTE DEVELOPMENT / TEST (magari-app-dev)
@@ -731,11 +801,79 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
 
+        setPersistence(auth, browserSessionPersistence).catch(err => console.log("Persistence setting:", err));
+
         window.currentUserProfile = null;
         window.activeLocation = null;
         window.activeVerifyHistoryId = null;
+        window.activeSection = 'ordini';
+        window.generatedOrderTexts = {};
 
-        // PALETTE CURATA A 12 COLORI UNICI E DISTINTI
+        // ====================================================================
+        // [SEZIONE 2: CARICAMENTO ON-DEMAND LIBRERIE & ACCESSO RAPIDO]
+        // ====================================================================
+        window.ensureXlsxLoaded = function() {
+            return new Promise((resolve, reject) => {
+                if (typeof window.XLSX !== 'undefined') return resolve();
+                window.showAlert("⏳ Caricamento modulo Excel...");
+                const script = document.createElement('script');
+                script.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+                script.onload = () => resolve();
+                script.onerror = () => reject(new Error("Impossibile caricare la libreria Excel."));
+                document.head.appendChild(script);
+            });
+        };
+
+        window.initQuickLocationResume = function() {
+            try {
+                const lastLoc = localStorage.getItem('magari_dev_last_location');
+                const box = document.getElementById('quick-resume-location-box');
+                const btn = document.getElementById('btn-quick-resume-loc');
+                if (lastLoc && box && btn) {
+                    const shortName = lastLoc.split(' ')[0];
+                    btn.innerText = `⚡ Riprendi ${shortName}`;
+                    box.style.display = 'block';
+                }
+            } catch(e) {}
+        };
+        window.initQuickLocationResume();
+
+        window.resumeLastLocation = function() {
+            const lastLoc = localStorage.getItem('magari_dev_last_location');
+            if (lastLoc) window.setActiveLocation(lastLoc);
+        };
+
+        window.loadSavedCredentialsIntoModal = function() {
+            try {
+                const saved = localStorage.getItem('magari_dev_quick_credentials');
+                const btnForget = document.getElementById('btn-forget-credentials');
+                if (saved) {
+                    const creds = JSON.parse(saved);
+                    const emailInput = document.getElementById('login-email');
+                    const passInput = document.getElementById('login-password');
+                    const rememberChk = document.getElementById('remember-credentials-checkbox');
+                    if (emailInput) emailInput.value = creds.email || '';
+                    if (passInput) passInput.value = creds.password || '';
+                    if (rememberChk) rememberChk.checked = true;
+                    if (btnForget) btnForget.style.display = 'block';
+                } else if (btnForget) {
+                    btnForget.style.display = 'none';
+                }
+            } catch(e) {}
+        };
+
+        window.clearSavedCredentials = function() {
+            localStorage.removeItem('magari_dev_quick_credentials');
+            document.getElementById('login-email').value = '';
+            document.getElementById('login-password').value = '';
+            document.getElementById('remember-credentials-checkbox').checked = false;
+            document.getElementById('btn-forget-credentials').style.display = 'none';
+            window.showAlert("🗑️ Credenziali DEV rimosse dal dispositivo!");
+        };
+
+        // ====================================================================
+        // [SEZIONE 3: DATI BASE, HELPER SEDI & STATO]
+        // ====================================================================
         window.supplierColorPalette = [
             { name: "Rosso Pomodoro", hex: "#dc2626", textColor: "#ffffff" },
             { name: "Arancio Agrumi", hex: "#ea580c", textColor: "#ffffff" },
@@ -770,19 +908,25 @@
         window.orderHistoryData = [];
         window.bugReportsData = [];
 
-        // FUNZIONI GENERALI SU WINDOW
         window.getLocationKey = () => (window.activeLocation && window.activeLocation.includes('Östermalm')) ? 'ostermalm' : 'vasastan';
         window.getQty = (i) => window.getLocationKey() === 'ostermalm' ? (i.qty_ostermalm ?? 0) : (i.qty_vasastan ?? i.qty ?? 0);
         window.getOrderQty = (i) => window.getLocationKey() === 'ostermalm' ? (i.orderQty_ostermalm ?? 0) : (i.orderQty_vasastan ?? i.orderQty ?? 0);
         window.getMin = (i) => window.getLocationKey() === 'ostermalm' ? (i.minQty_ostermalm ?? 2) : (i.minQty_vasastan ?? i.minQty ?? 2);
+        window.isItemOrderBlocked = (i, locKey = window.getLocationKey()) => {
+            if (!i) return false;
+            if (locKey === 'ostermalm') {
+                return i.isOrderBlocked_ostermalm !== undefined ? i.isOrderBlocked_ostermalm === true : (i.isOrderBlocked === true);
+            }
+            return i.isOrderBlocked_vasastan !== undefined ? i.isOrderBlocked_vasastan === true : (i.isOrderBlocked === true);
+        };
         window.getLastUpdateBy = (i) => window.getLocationKey() === 'ostermalm' ? (i.lastUpdateBy_ostermalm ?? '') : (i.lastUpdateBy_vasastan ?? '');
         window.getLastUpdateDate = (i) => window.getLocationKey() === 'ostermalm' ? (i.lastUpdateDate_ostermalm ?? '') : (i.lastUpdateDate_vasastan ?? '');
+        window.getLastUpdateRaw = (i) => window.getLocationKey() === 'ostermalm' ? (i.lastUpdateRaw_ostermalm ?? '') : (i.lastUpdateRaw_vasastan ?? '');
 
-        window.getStockUpdatesObj = function(newQty, opName) {
-            const key = window.getLocationKey();
+        window.getStockUpdatesObj = function(newQty, opName, targetKey = window.getLocationKey()) {
             const nowStr = new Date().toISOString(); 
             const displayStr = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-            if (key === 'ostermalm') return { qty_ostermalm: newQty, lastUpdateBy_ostermalm: opName, lastUpdateDate_ostermalm: displayStr, lastUpdateRaw_ostermalm: nowStr };
+            if (targetKey === 'ostermalm') return { qty_ostermalm: newQty, lastUpdateBy_ostermalm: opName, lastUpdateDate_ostermalm: displayStr, lastUpdateRaw_ostermalm: nowStr };
             return { qty_vasastan: newQty, lastUpdateBy_vasastan: opName, lastUpdateDate_vasastan: displayStr, lastUpdateRaw_vasastan: nowStr };
         };
 
@@ -796,6 +940,7 @@
 
         window.setActiveLocation = function(loc) {
             window.activeLocation = loc;
+            try { localStorage.setItem('magari_dev_last_location', loc); } catch(e) {}
             const guardBanner = document.getElementById('location-guard-banner');
             if (guardBanner) guardBanner.style.display = 'none';
             
@@ -809,10 +954,11 @@
             if (bugLocInput) bugLocInput.value = loc;
             
             if (typeof window.listenToStaffNotice === 'function') window.listenToStaffNotice();
-            if (typeof window.refreshAllViews === 'function') window.refreshAllViews();
+            window.refreshAllViews();
         };
 
         window.promptChangeLocation = () => {
+            window.initQuickLocationResume();
             const guardBanner = document.getElementById('location-guard-banner');
             if (guardBanner) guardBanner.style.display = 'flex';
         };
@@ -832,7 +978,20 @@
             if (drawer) drawer.classList.remove('open'); 
         };
 
-        // NAVIGAZIONE
+        // ====================================================================
+        // [SEZIONE 4: NAVIGAZIONE & LAZY RENDERING]
+        // ====================================================================
+        window.renderSectionView = function(sec) {
+            try {
+                if (sec === 'ordini') filterOrderItems();
+                else if (sec === 'scorte') filterStockItems();
+                else if (sec === 'storico') filterHistoryItems();
+                else if (sec === 'magazzino') filterItems();
+                else if (sec === 'fornitori') filterSuppliers();
+                else if (sec === 'impostazioni') updateBugBadgesAndAdminList();
+            } catch(e) {}
+        };
+
         window.navigateTo = function(sec) {
             const adminProtectedSections = ['magazzino', 'fornitori', 'sprechi', 'impostazioni'];
             const isAdmin = window.currentUserProfile && window.currentUserProfile.role === 'admin';
@@ -845,6 +1004,7 @@
                 return;
             }
 
+            window.activeSection = sec;
             document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
             const targetSec = document.getElementById(`view-${sec}`);
             if (targetSec) targetSec.classList.add('active');
@@ -853,6 +1013,7 @@
             const pageTitle = document.getElementById('page-title');
             if (pageTitle) pageTitle.innerText = titles[sec] || 'Magari DEV';
             
+            window.renderSectionView(sec);
             window.scrollTo({ top: 0, behavior: 'instant' });
 
             if (sec === 'impostazioni' && isAdmin) {
@@ -860,7 +1021,9 @@
             }
         };
 
-        // AUTENTICAZIONE
+        // ====================================================================
+        // [SEZIONE 5: AUTENTICAZIONE & GESTIONE STAFF]
+        // ====================================================================
         onAuthStateChanged(auth, async (user) => {
             if (user) {
                 const isMasterAdmin = user.email && user.email.toLowerCase() === "nicolas@magaripizza.com";
@@ -895,7 +1058,6 @@
             window.refreshAllViews();
         });
 
-        // NOTIFICHE REGISTRAZIONE STAFF
         window.activeNotificationsUnsubscribe = null;
 
         window.listenToPersistentUserNotifications = function() {
@@ -914,7 +1076,6 @@
             }
 
             const q = query(collection(db, "notifications"), where("status", "==", "unread"));
-            
             window.activeNotificationsUnsubscribe = onSnapshot(q, (snapshot) => {
                 container.innerHTML = '';
                 snapshot.docs.forEach((docSnap) => {
@@ -949,7 +1110,6 @@
                 </div>
                 <button onclick="dismissUserNotification('${notifId}')" title="Segna come letto" style="background:rgba(255,255,255,0.2); border:none; color:white; width:26px; height:26px; border-radius:50%; font-weight:bold; cursor:pointer; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">✕</button>
             `;
-
             container.appendChild(toast);
         };
 
@@ -1016,7 +1176,6 @@
             if (toast) { toast.innerText = msg; toast.classList.add('show'); setTimeout(() => { toast.classList.remove('show'); }, 3500); }
         };
 
-        // AVVISI STAFF
         window.activeNoticeUnsubscribe = null;
 
         window.listenToStaffNotice = function() {
@@ -1061,8 +1220,12 @@
             window.showAlert(`🗑️ Avviso rimosso per ${window.activeLocation || locKey}.`);
         };
 
-        // MODALE AUTH
-        window.openAuthModal = () => { window.closeAll(); document.getElementById('auth-modal')?.classList.add('active'); document.getElementById('overlay')?.classList.add('active'); };
+        window.openAuthModal = () => { 
+            window.closeAll(); 
+            window.loadSavedCredentialsIntoModal();
+            document.getElementById('auth-modal')?.classList.add('active'); 
+            document.getElementById('overlay')?.classList.add('active'); 
+        };
         window.closeAuthModal = () => { document.getElementById('auth-modal')?.classList.remove('active'); document.getElementById('overlay')?.classList.remove('active'); };
 
         window.switchAuthTab = function(tab) {
@@ -1078,13 +1241,17 @@
         window.handleLoginSubmit = async function() {
             const email = document.getElementById('login-email').value.trim();
             const pass = document.getElementById('login-password').value.trim();
-            const rememberMe = document.getElementById('remember-me-checkbox').checked;
+            const rememberCreds = document.getElementById('remember-credentials-checkbox').checked;
 
             if (!email || !pass) return window.showAlert("⚠️ Compila tutti i campi.");
 
             try {
-                await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
                 await signInWithEmailAndPassword(auth, email, pass);
+                if (rememberCreds) {
+                    localStorage.setItem('magari_dev_quick_credentials', JSON.stringify({ email, password: pass }));
+                } else {
+                    localStorage.removeItem('magari_dev_quick_credentials');
+                }
                 closeAuthModal(); 
                 window.showAlert("🎉 Login DEV effettuato!");
             } catch(e) { window.showAlert(`❌ Errore Login DEV: ${e.message}`); }
@@ -1115,7 +1282,6 @@
             window.showAlert("🚪 Logout DEV effettuato.");
         };
 
-        // AMMINISTRAZIONE UTENTI
         window.loadUsersListForAdmin = async function() {
             const container = document.getElementById('admin-users-list-container');
             if (!container) return;
@@ -1227,7 +1393,28 @@
             }
         };
 
-        // REALTIME SNAPSHOTS
+        // ====================================================================
+        // [SEZIONE 6: REALTIME SNAPSHOTS CON DEBOUNCE & LIMIT STORICO]
+        // ====================================================================
+        window.refreshDebounceTimer = null;
+        window.refreshAllViews = function() {
+            clearTimeout(window.refreshDebounceTimer);
+            window.refreshDebounceTimer = setTimeout(() => {
+                try {
+                    updateCartBadge();
+                    updateHistoryBadge();
+                    const settingsBadge = document.getElementById('bug-badge-settings');
+                    if (settingsBadge) {
+                        const isRes = (b) => (b.resolved === true || b.resolved === "true" || b.status === "resolved");
+                        const unres = Array.isArray(window.bugReportsData) ? window.bugReportsData.filter(b => !isRes(b)).length : 0;
+                        settingsBadge.innerText = unres;
+                        settingsBadge.style.display = unres > 0 ? 'inline-block' : 'none';
+                    }
+                    window.renderSectionView(window.activeSection);
+                } catch(e) {}
+            }, 80);
+        };
+
         onSnapshot(collection(db, "inventory"), (snapshot) => {
             window.inventoryData = snapshot.docs.map(doc => doc.data());
             window.refreshAllViews();
@@ -1238,12 +1425,19 @@
                 window.suppliersData = snapshot.docs.map(doc => doc.data());
                 window.suppliersData.sort((a, b) => (a.orderIndex || 999) - (b.orderIndex || 999));
             }
-            window.populateAllSupplierFilters(); window.refreshAllViews();
+            window.populateAllSupplierFilters();
+            window.refreshAllViews();
         });
 
-        onSnapshot(collection(db, "history"), (snapshot) => {
+        const historyQuery = query(collection(db, "history"), orderBy("id", "desc"), limit(40));
+        onSnapshot(historyQuery, (snapshot) => {
             window.orderHistoryData = snapshot.docs.map(doc => doc.data()).sort((a, b) => b.id - a.id);
             window.refreshAllViews();
+        }, () => {
+            onSnapshot(collection(db, "history"), (snapshot) => {
+                window.orderHistoryData = snapshot.docs.map(doc => doc.data()).sort((a, b) => b.id - a.id).slice(0, 40);
+                window.refreshAllViews();
+            });
         });
 
         onSnapshot(collection(db, "bugReports"), (snapshot) => {
@@ -1261,12 +1455,8 @@
             });
         };
 
-        window.refreshAllViews = function() { 
-            try { filterItems(); filterStockItems(); filterOrderItems(); filterSuppliers(); filterHistoryItems(); updateCartBadge(); updateHistoryBadge(); updateBugBadgesAndAdminList(); } catch(e){} 
-        };
-
         window.updateCartBadge = function() {
-            const activeItemsCount = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && i.isAvailable !== false).length;
+            const activeItemsCount = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && !window.isItemOrderBlocked(i)).length;
             const badge = document.getElementById('cart-badge-drawer');
             if (badge) { badge.innerText = `${activeItemsCount} da ordinare`; badge.style.display = activeItemsCount > 0 ? 'inline-block' : 'none'; }
         };
@@ -1326,7 +1516,9 @@
             }
         };
 
-        // GESTIONE SCORTE & ORDINAMENTI
+        // ====================================================================
+        // [SEZIONE 7: SCORTE & TRASFERIMENTO MERCE TRA SEDI]
+        // ====================================================================
         window.updateStock = async function(id, d) { 
             if (!window.checkAuthGuard()) return;
             const opName = window.currentUserProfile.name;
@@ -1360,8 +1552,8 @@
                 } else if (sortVal === 'stock-asc') {
                     return window.getQty(a) - window.getQty(b);
                 } else if (sortVal === 'last-update') {
-                    const dateA = new Date(a.lastUpdateRaw_vasastan || a.lastUpdateRaw_ostermalm || 0);
-                    const dateB = new Date(b.lastUpdateRaw_vasastan || b.lastUpdateRaw_ostermalm || 0);
+                    const dateA = new Date(window.getLastUpdateRaw(a) || 0);
+                    const dateB = new Date(window.getLastUpdateRaw(b) || 0);
                     return dateB - dateA;
                 }
                 return a.name.localeCompare(b.name);
@@ -1374,15 +1566,23 @@
                 const sup = window.suppliersData.find(s => String(s.id) === String(item.supplierId));
                 const qty = window.getQty(item), min = window.getMin(item), isLow = qty < min;
                 const lastBy = window.getLastUpdateBy(item), lastDate = window.getLastUpdateDate(item);
+                const blockedBadgeHtml = window.isItemOrderBlocked(item) 
+                    ? `<span style="font-size:11px; font-weight:800; color:#991b1b; background:#fee2e2; border:1px solid #fca5a5; padding:3px 8px; border-radius:6px;">⛔ Ordine Bloccato</span>` 
+                    : '';
+                const noteHtml = item.note ? `<div class="item-note-pill">📝 ${item.note}</div>` : '';
 
                 c.innerHTML += `
                     <div class="card-item ${isLow ? 'low-stock-alert' : ''}">
                         <div class="item-name-box" style="border-left-color:${sup?.color || '#78350f'};">
                             <div class="item-name">
                                 <span>${item.name}</span>
-                                ${item.isFavorite ? `<span style="font-size:11px; font-weight:800; color:#92400e; background:#fef3c7; border:1px solid #f59e0b; padding:3px 8px; border-radius:6px;">⭐ Preferito</span>` : `<span style="font-size:11px; font-weight:600; color:#a8a29e; background:#f5f5f4; border:1px solid #e7e5e4; padding:3px 8px; border-radius:6px;">☆ Preferito</span>`}
+                                <div style="display:flex; gap:4px; align-items:center;">
+                                    ${blockedBadgeHtml}
+                                    ${item.isFavorite ? `<span style="font-size:11px; font-weight:800; color:#92400e; background:#fef3c7; border:1px solid #f59e0b; padding:3px 8px; border-radius:6px;">⭐ Preferito</span>` : `<span style="font-size:11px; font-weight:600; color:#a8a29e; background:#f5f5f4; border:1px solid #e7e5e4; padding:3px 8px; border-radius:6px;">☆ Preferito</span>`}
+                                </div>
                             </div>
                             <div class="item-subtext">🕒 ${lastDate ? `${lastDate} (${lastBy || 'N/D'})` : 'Non ancora aggiornato'}</div>
+                            ${noteHtml}
                             <div class="badges-row"><span class="category-label-tag">${window.getCategoryEmoji(item.category)} ${item.category}</span><span class="supplier-badge" style="background:${sup?.color || '#78350f'}">${sup?.name || 'N/D'}</span></div>
                         </div>
                         <div class="item-controls">
@@ -1396,7 +1596,156 @@
             });
         };
 
-        // GESTIONE ORDINI & ORDINAMENTI
+        window.openTransferModal = async function() {
+            if (!window.checkAuthGuard()) return;
+            window.closeAll();
+
+            const dirSelect = document.getElementById('transfer-direction');
+            dirSelect.value = window.getLocationKey() === 'ostermalm' ? 'ost_to_vas' : 'vas_to_ost';
+
+            const prodSelect = document.getElementById('transfer-product-select');
+            prodSelect.innerHTML = '';
+            [...window.inventoryData].sort((a, b) => a.name.localeCompare(b.name)).forEach(item => {
+                const qVas = item.qty_vasastan ?? item.qty ?? 0;
+                const qOst = item.qty_ostermalm ?? 0;
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                opt.innerText = `${item.name} (Vas: ${qVas} | Öst: ${qOst} ${item.unit})`;
+                prodSelect.appendChild(opt);
+            });
+
+            document.getElementById('transfer-qty-input').value = '';
+            document.getElementById('transfer-note-input').value = '';
+            window.updateTransferStockPreview();
+            document.getElementById('transfer-stock-modal').classList.add('active');
+            document.getElementById('overlay').classList.add('active');
+
+            const listEl = document.getElementById('recent-transfers-list');
+            listEl.innerHTML = '<div style="color:#666;">Caricamento storico trasferimenti...</div>';
+            try {
+                const snap = await getDocs(query(collection(db, "transfers"), orderBy("id", "desc"), limit(8)));
+                if (snap.empty) {
+                    listEl.innerHTML = '<div style="color:#666;">Nessun trasferimento registrato in DEV.</div>';
+                } else {
+                    listEl.innerHTML = '';
+                    snap.forEach(d => {
+                        const t = d.data();
+                        listEl.innerHTML += `<div style="background:#f8fafc; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+                            <b>${t.itemName}</b>: ${t.qty} ${t.unit} (${t.fromLabel} ➡️ ${t.toLabel})<br>
+                            <span style="color:#64748b;">👤 ${t.operator} • 🕒 ${t.timestamp}${t.note ? ` • 📝 ${t.note}` : ''}</span>
+                        </div>`;
+                    });
+                }
+            } catch(e) {
+                listEl.innerHTML = '<div style="color:#666;">Nessun trasferimento registrato.</div>';
+            }
+        };
+
+        window.closeTransferModal = () => {
+            document.getElementById('transfer-stock-modal').classList.remove('active');
+            document.getElementById('overlay').classList.remove('active');
+        };
+
+        window.updateTransferStockPreview = function() {
+            const itemId = document.getElementById('transfer-product-select')?.value;
+            const dir = document.getElementById('transfer-direction')?.value;
+            const preview = document.getElementById('transfer-stock-preview');
+            if (!preview) return;
+            const item = window.inventoryData.find(x => String(x.id) === String(itemId));
+            if (!item) { preview.innerText = ''; return; }
+            const qVas = item.qty_vasastan ?? item.qty ?? 0;
+            const qOst = item.qty_ostermalm ?? 0;
+            const srcQty = dir === 'vas_to_ost' ? qVas : qOst;
+            preview.innerHTML = `Giacenze attuali: <b>Vasastan: ${qVas} ${item.unit}</b> | <b>Östermalm: ${qOst} ${item.unit}</b><br>Disponibile in partenza: <b>${srcQty} ${item.unit}</b>`;
+        };
+
+        window.submitStockTransfer = async function() {
+            if (!window.checkAuthGuard()) return;
+            const itemId = document.getElementById('transfer-product-select').value;
+            const dir = document.getElementById('transfer-direction').value;
+            const qty = parseFloat(document.getElementById('transfer-qty-input').value);
+            const note = document.getElementById('transfer-note-input').value.trim();
+
+            const item = window.inventoryData.find(x => String(x.id) === String(itemId));
+            if (!item) return window.showAlert("⚠️ Seleziona un prodotto valido.");
+            if (isNaN(qty) || qty <= 0) return window.showAlert("⚠️ Inserisci una quantità maggiore di zero.");
+
+            const qVas = item.qty_vasastan ?? item.qty ?? 0;
+            const qOst = item.qty_ostermalm ?? 0;
+            const opName = window.currentUserProfile.name;
+
+            let newVas = qVas, newOst = qOst, fromLabel = '', toLabel = '';
+            if (dir === 'vas_to_ost') {
+                if (qty > qVas && !confirm(`Vasastan ha solo ${qVas} ${item.unit} registrati. Procedere comunque?`)) return;
+                newVas = Math.max(0, qVas - qty);
+                newOst = qOst + qty;
+                fromLabel = 'Vasastan';
+                toLabel = 'Östermalm';
+            } else {
+                if (qty > qOst && !confirm(`Östermalm ha solo ${qOst} ${item.unit} registrati. Procedere comunque?`)) return;
+                newOst = Math.max(0, qOst - qty);
+                newVas = qVas + qty;
+                fromLabel = 'Östermalm';
+                toLabel = 'Vasastan';
+            }
+
+            const batch = writeBatch(db);
+            const updates = {
+                ...window.getStockUpdatesObj(newVas, opName, 'vasastan'),
+                ...window.getStockUpdatesObj(newOst, opName, 'ostermalm')
+            };
+            batch.update(doc(db, "inventory", String(item.id)), updates);
+
+            const transferId = Date.now();
+            const nowStr = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            batch.set(doc(db, "transfers", String(transferId)), {
+                id: transferId,
+                itemId: item.id,
+                itemName: item.name,
+                unit: item.unit,
+                qty: qty,
+                fromLabel,
+                toLabel,
+                operator: opName,
+                note: note,
+                timestamp: nowStr
+            });
+
+            await batch.commit();
+            window.closeTransferModal();
+            window.showAlert(`🔄 Trasferiti ${qty} ${item.unit} di ${item.name} (${fromLabel} ➡️ ${toLabel})!`);
+        };
+
+        // ====================================================================
+        // [SEZIONE 8: ORDINI, RIEMPI SOTTO-SCORTA & RIEPILOGO CON COPIA TESTO]
+        // ====================================================================
+        window.autoFillLowStockOrders = async function() {
+            if (!window.checkAuthGuard()) return;
+            const field = window.getLocationKey() === 'ostermalm' ? 'orderQty_ostermalm' : 'orderQty_vasastan';
+            const batch = writeBatch(db);
+            let updatedCount = 0;
+
+            window.inventoryData.forEach(item => {
+                if (window.isItemOrderBlocked(item)) return;
+                const qty = window.getQty(item);
+                const min = window.getMin(item);
+                if (qty < min) {
+                    const needed = Math.ceil(min - qty);
+                    if (window.getOrderQty(item) < needed) {
+                        batch.update(doc(db, "inventory", String(item.id)), { [field]: needed });
+                        updatedCount++;
+                    }
+                }
+            });
+
+            if (updatedCount === 0) {
+                return window.showAlert("✅ Nessun prodotto sotto-scorta ordinabile da aggiungere!");
+            }
+
+            await batch.commit();
+            window.showAlert(`⚡ Aggiunti/aggiornati ${updatedCount} prodotti sotto-scorta nel carrello!`);
+        };
+
         window.filterOrderItems = function() {
             const q = (document.getElementById('search-order-input')?.value || '').toLowerCase();
             const cat = document.getElementById('filter-order-category')?.value || '';
@@ -1423,31 +1772,41 @@
             filtered.forEach(item => {
                 const sup = window.suppliersData.find(s => String(s.id) === String(item.supplierId));
                 const qty = window.getQty(item), min = window.getMin(item), isLow = qty < min;
-                const isAvail = item.isAvailable !== false;
+                const isBlocked = window.isItemOrderBlocked(item);
                 const lastBy = window.getLastUpdateBy(item), lastDate = window.getLastUpdateDate(item);
+                const noteHtml = item.note ? `<div class="item-note-pill">📝 ${item.note}</div>` : '';
+
+                const statusBadgeHtml = isBlocked
+                    ? `<span style="font-size:11px; font-weight:800; color:#991b1b; background:#fee2e2; border:1px solid #fca5a5; padding:3px 8px; border-radius:6px;">⛔ NON ORDINABILE</span>`
+                    : '';
+
+                const controlsHtml = isBlocked
+                    ? `<div style="width:100%; text-align:center; padding:8px; background:#fef2f2; color:#991b1b; font-weight:800; font-size:12px; border-radius:6px; border:1px solid #fecaca;">⛔ Prodotto bloccato dall'Admin per questa sede</div>`
+                    : `<span style="font-size:13px; font-weight:600; margin-right:auto;">Da Ordinare:</span>
+                       <button class="qty-btn" onclick="updateOrder(${item.id}, -1)">-</button>
+                       <input type="number" class="qty-input" value="${window.getOrderQty(item)}" onchange="setOrder(${item.id}, this.value)">
+                       <span class="unit-label">${item.unit}</span>
+                       <button class="qty-btn" onclick="updateOrder(${item.id}, 1)">+</button>`;
 
                 c.innerHTML += `
-                    <div class="card-item ${isLow ? 'low-stock-alert' : ''}" style="${!isAvail ? 'opacity:0.8; background:#fffcfc;' : ''}">
-                        <div class="item-name-box" style="border-left-color:${sup?.color || '#78350f'};">
+                    <div class="card-item ${isLow && !isBlocked ? 'low-stock-alert' : ''}" style="${isBlocked ? 'opacity:0.85; background:#fafafa;' : ''}">
+                        <div class="item-name-box" style="border-left-color:${isBlocked ? '#dc2626' : (sup?.color || '#78350f')};">
                             <div class="item-name">
                                 <span>${item.name}</span>
-                                ${item.isFavorite ? `<span style="font-size:11px; font-weight:800; color:#92400e; background:#fef3c7; border:1px solid #f59e0b; padding:3px 8px; border-radius:6px;">⭐ Preferito</span>` : `<span style="font-size:11px; font-weight:600; color:#a8a29e; background:#f5f5f4; border:1px solid #e7e5e4; padding:3px 8px; border-radius:6px;">☆ Preferito</span>`}
+                                <div style="display:flex; gap:4px; align-items:center;">
+                                    ${statusBadgeHtml}
+                                    ${item.isFavorite ? `<span style="font-size:11px; font-weight:800; color:#92400e; background:#fef3c7; border:1px solid #f59e0b; padding:3px 8px; border-radius:6px;">⭐ Preferito</span>` : `<span style="font-size:11px; font-weight:600; color:#a8a29e; background:#f5f5f4; border:1px solid #e7e5e4; padding:3px 8px; border-radius:6px;">☆ Preferito</span>`}
+                                </div>
                             </div>
-                            ${!isAvail 
-                                ? `<div class="stock-warning-badge alert" style="background:#fee2e2; color:#991b1b; border-color:#fca5a5;">🔴 Non Disponibile dal Fornitore</div>`
-                                : `<div class="stock-warning-badge ${isLow?'alert':'normal'}">Scorta: ${qty} ${item.unit} (Min: ${min})</div>`
-                            }
+                            <div class="stock-warning-badge ${isLow?'alert':'normal'}">Scorta: ${qty} ${item.unit} (Min: ${min})</div>
+                            ${noteHtml}
                             <div class="item-subtext" style="font-size:11px; background:#fefbf3; padding:4px 8px; border-radius:6px; border:1px solid #f3e8d2; margin-top:4px;">
                                 ${lastDate ? `🕒 Ultima modifica: <b>${lastBy || 'Operatore'}</b> (${lastDate})` : '🕒 Non modificato'}
                             </div>
                             <div class="badges-row"><span class="category-label-tag">${window.getCategoryEmoji(item.category)} ${item.category}</span><span class="supplier-badge" style="background:${sup?.color || '#78350f'}">${sup?.name || 'N/D'}</span></div>
                         </div>
                         <div class="item-controls">
-                            <span style="font-size:13px; font-weight:600; margin-right:auto; ${!isAvail ? 'color:#94a3b8;' : ''}">Da Ordinare:</span>
-                            <button class="qty-btn" onclick="updateOrder(${item.id}, -1)" ${!isAvail ? 'disabled' : ''}>-</button>
-                            <input type="number" class="qty-input" value="${window.getOrderQty(item)}" onchange="setOrder(${item.id}, this.value)" ${!isAvail ? 'disabled' : ''}>
-                            <span class="unit-label">${item.unit}</span>
-                            <button class="qty-btn" onclick="updateOrder(${item.id}, 1)" ${!isAvail ? 'disabled' : ''}>+</button>
+                            ${controlsHtml}
                         </div>
                     </div>`;
             });
@@ -1456,7 +1815,8 @@
         window.updateOrder = async function(id, d) { 
             if (!window.checkAuthGuard()) return;
             const i = window.inventoryData.find(x => x.id === id); 
-            if(i && i.isAvailable !== false) {
+            if(i) {
+                if (window.isItemOrderBlocked(i)) return window.showAlert("⛔ Prodotto bloccato dall'Admin per questa sede.");
                 const field = window.getLocationKey() === 'ostermalm' ? 'orderQty_ostermalm' : 'orderQty_vasastan';
                 await updateDoc(doc(db, "inventory", String(id)), { [field]: Math.max(0, window.getOrderQty(i) + d) }); 
             }
@@ -1465,9 +1825,30 @@
         window.setOrder = async function(id, v) { 
             if (!window.checkAuthGuard()) return;
             const i = window.inventoryData.find(x => x.id === id); 
-            if(i && i.isAvailable !== false) {
+            if(i) {
+                if (window.isItemOrderBlocked(i)) return window.showAlert("⛔ Prodotto bloccato dall'Admin per questa sede.");
                 const field = window.getLocationKey() === 'ostermalm' ? 'orderQty_ostermalm' : 'orderQty_vasastan';
                 await updateDoc(doc(db, "inventory", String(id)), { [field]: Math.max(0, parseFloat(v) || 0) }); 
+            }
+        };
+
+        window.copyOrderTextByKey = async function(key) {
+            const text = window.generatedOrderTexts[key];
+            if (!text) return;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                window.showAlert("📋 Testo ordine copiato negli appunti!");
+            } catch(e) {
+                window.showAlert("⚠️ Impossibile copiare automaticamente.");
             }
         };
 
@@ -1476,19 +1857,18 @@
             const dateVal = document.getElementById('order-date-picker').value;
             if (!dateVal) return window.showAlert("🚚 Seleziona una data di consegna.");
 
-            // Azzera e rimuove dal carrello i prodotti diventati Non Disponibili
-            const unavailableInCart = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && i.isAvailable === false);
-            if (unavailableInCart.length > 0) {
-                const removedNames = unavailableInCart.map(i => i.name).join(', ');
+            const blockedInCart = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && window.isItemOrderBlocked(i));
+            if (blockedInCart.length > 0) {
+                const removedNames = blockedInCart.map(i => i.name).join(', ');
                 const batch = writeBatch(db);
                 const field = window.getLocationKey() === 'ostermalm' ? 'orderQty_ostermalm' : 'orderQty_vasastan';
-                unavailableInCart.forEach(i => batch.update(doc(db, "inventory", String(i.id)), { [field]: 0 }));
+                blockedInCart.forEach(i => batch.update(doc(db, "inventory", String(i.id)), { [field]: 0 }));
                 await batch.commit();
-                window.showAlert(`⚠️ Prodotti non disponibili rimossi dall'ordine: ${removedNames}`);
+                window.showAlert(`⚠️ Prodotti bloccati rimossi dall'ordine: ${removedNames}`);
             }
 
-            const items = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && i.isAvailable !== false);
-            if (items.length === 0) return window.showAlert("🛒 Nessun prodotto disponibile selezionato.");
+            const items = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && !window.isItemOrderBlocked(i));
+            if (items.length === 0) return window.showAlert("🛒 Nessun prodotto ordinabile selezionato.");
 
             window.renderSummaryModalContent(window.currentUserProfile.name, dateVal);
             document.getElementById('summary-modal').classList.add('active');
@@ -1496,12 +1876,14 @@
         };
 
         window.renderSummaryModalContent = function(op, dateVal) {
-            const items = window.inventoryData.filter(i => window.getOrderQty(i) > 0);
+            const items = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && !window.isItemOrderBlocked(i));
             let groups = {}; items.forEach(i => { if(!groups[i.supplierId]) groups[i.supplierId] = []; groups[i.supplierId].push(i); });
             
             const c = document.getElementById('summary-content'); c.innerHTML = '';
             const locNameClean = (window.activeLocation || 'Magari DEV').split(' ')[0].toUpperCase();
             const todayFormatted = new Date().toLocaleDateString('it-IT');
+            window.generatedOrderTexts = {};
+            let allTextsCombined = [];
 
             for (let sId in groups) {
                 const sup = window.suppliersData.find(s => String(s.id) === String(sId));
@@ -1517,6 +1899,9 @@
                     waTxt += `• *${p.name.toUpperCase()}*  ->  *${q} ${u}*\n`; 
                 });
                 emailBody += `\nMed vänliga hälsningar,\nMagari DEV`; waTxt += `\nMed vänliga hälsningar,\nMagari DEV`;
+
+                window.generatedOrderTexts[String(sId)] = emailBody;
+                allTextsCombined.push(emailBody);
                 
                 const wa = `whatsapp://send?phone=${(sup?.phone || '').replace(/[^0-9]/g,'')}&text=${encodeURIComponent(waTxt)}`;
                 const itemsListHtml = groups[sId].map(p => `• <b>${p.name.toUpperCase()}</b>  ->  <span style="color:#b45309;">${window.getOrderQty(p)} ${window.translateUnitToSwedish(p.unit).toUpperCase()}</span>`).join('<br>');
@@ -1525,16 +1910,20 @@
                     <div style="background:#fffbe8; padding:16px; border-radius:10px; margin-bottom:16px; border:1px solid #fde68a;">
                         <div style="font-weight:800; color:#b45309; font-size:18px; margin-bottom:8px;">🚚 ${supName}</div>
                         <div style="margin:12px 0; background:#fff; padding:10px; border-radius:6px; border:1px solid #e2e8f0;">${itemsListHtml}</div>
-                        <a href="${wa}" style="background:var(--whatsapp); color:white; padding:12px; display:block; text-align:center; border-radius:8px; text-decoration:none; font-weight:bold; margin-bottom:6px;">💬 Invia via WhatsApp</a>
-                        <a href="mailto:${sup?.email||''}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color:white; padding:12px; display:block; text-align:center; border-radius:8px; text-decoration:none; font-weight:bold; margin-bottom:6px;">✉️ Invia via Email</a>
+                        <a href="${wa}" style="background:var(--whatsapp); color:white; padding:11px; display:block; text-align:center; border-radius:8px; text-decoration:none; font-weight:bold; margin-bottom:6px;">💬 Invia via WhatsApp</a>
+                        <a href="mailto:${sup?.email||''}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}" style="background: linear-gradient(135deg, #2563eb, #1d4ed8); color:white; padding:11px; display:block; text-align:center; border-radius:8px; text-decoration:none; font-weight:bold; margin-bottom:6px;">✉️ Invia via Email</a>
+                        <button onclick="copyOrderTextByKey('${sId}')" style="background:#334155; color:white; border:none; padding:11px; width:100%; border-radius:8px; font-weight:bold; cursor:pointer; margin-bottom:6px;">📋 Copia Testo Ordine</button>
                         <button onclick="confirmSingleSupplierOrder('${sId}', '${op}', '${dateVal}')" class="btn-save" style="width:100%; background: linear-gradient(135deg, #166534, #14532d);">✅ Conferma Ordine DEV per ${supName}</button>
                     </div>`;
             }
+
+            window.generatedOrderTexts['ALL'] = allTextsCombined.join('\n\n----------------------------------------\n\n');
+            c.innerHTML += `<button onclick="copyOrderTextByKey('ALL')" style="background:#334155; color:white; border:none; padding:12px; width:100%; border-radius:8px; font-weight:bold; cursor:pointer; margin-bottom:8px;">📋 Copia Testo di TUTTI gli Ordini</button>`;
             c.innerHTML += `<button onclick="confirmAndSaveOrderToHistory('${op}')" class="btn-save" style="width:100%; padding:14px; background: linear-gradient(135deg, #b45309, #92400e);">✅ Conferma TUTTI gli Ordini DEV</button>`;
         };
 
         window.confirmSingleSupplierOrder = async function(sId, operator, dateVal) {
-            const items = window.inventoryData.filter(i => String(i.supplierId) === String(sId) && window.getOrderQty(i) > 0 && i.isAvailable !== false);
+            const items = window.inventoryData.filter(i => String(i.supplierId) === String(sId) && window.getOrderQty(i) > 0 && !window.isItemOrderBlocked(i));
             if (items.length === 0) return;
             const sup = window.suppliersData.find(s => String(s.id) === String(sId));
             const nowStr = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1556,7 +1945,7 @@
         };
 
         window.confirmAndSaveOrderToHistory = async function(operator) {
-            const items = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && i.isAvailable !== false);
+            const items = window.inventoryData.filter(i => window.getOrderQty(i) > 0 && !window.isItemOrderBlocked(i));
             if (items.length === 0) return;
             let groups = {}; items.forEach(i => { if(!groups[i.supplierId]) groups[i.supplierId] = []; groups[i.supplierId].push(i); });
             const nowStr = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1582,7 +1971,44 @@
 
         window.closeSummaryModal = () => { document.getElementById('summary-modal').classList.remove('active'); document.getElementById('overlay').classList.remove('active'); };
 
-        // STORICO & VERIFICA
+        // ====================================================================
+        // [SEZIONE 9: STORICO ORDINI, VERIFICA & RIORDINA RAPIDO]
+        // ====================================================================
+        window.reorderFromHistory = async function(historyId) {
+            if (!window.checkAuthGuard()) return;
+            const entry = window.orderHistoryData.find(x => x.id === historyId);
+            if (!entry || !Array.isArray(entry.items)) return;
+
+            const field = window.getLocationKey() === 'ostermalm' ? 'orderQty_ostermalm' : 'orderQty_vasastan';
+            const batch = writeBatch(db);
+            let addedCount = 0;
+            let skippedNames = [];
+
+            entry.items.forEach(it => {
+                const invItem = window.inventoryData.find(x => x.id === it.id || x.name.toLowerCase() === it.name.toLowerCase());
+                if (!invItem) return;
+                if (window.isItemOrderBlocked(invItem)) {
+                    skippedNames.push(invItem.name);
+                    return;
+                }
+                const newOrderQty = window.getOrderQty(invItem) + (parseFloat(it.qty) || 0);
+                batch.update(doc(db, "inventory", String(invItem.id)), { [field]: newOrderQty });
+                addedCount++;
+            });
+
+            if (addedCount === 0) {
+                return window.showAlert("⚠️ Nessun prodotto riordinabile (articoli bloccati o rimossi).");
+            }
+
+            await batch.commit();
+            window.navigateTo('ordini');
+            if (skippedNames.length > 0) {
+                window.showAlert(`🔁 Caricati ${addedCount} prodotti. Saltati (bloccati): ${skippedNames.join(', ')}`);
+            } else {
+                window.showAlert(`🔁 Caricati ${addedCount} prodotti nel carrello!`);
+            }
+        };
+
         window.openVerifyDeliveryModal = function(historyId) {
             if (!window.checkAuthGuard()) return;
             window.activeVerifyHistoryId = historyId;
@@ -1650,11 +2076,11 @@
             const c = document.getElementById('history-list'); 
             if (!c) return;
             c.innerHTML = '';
-            const query = (document.getElementById('search-history-input')?.value || '').toLowerCase();
+            const queryStr = (document.getElementById('search-history-input')?.value || '').toLowerCase();
             const activeLocShort = window.activeLocation ? window.activeLocation.split(' ')[0] : '';
 
             const filtered = window.orderHistoryData.filter(h => {
-                const matchesQuery = (h.supplierName || '').toLowerCase().includes(query) || (h.operatorName || '').toLowerCase().includes(query);
+                const matchesQuery = (h.supplierName || '').toLowerCase().includes(queryStr) || (h.operatorName || '').toLowerCase().includes(queryStr);
                 const matchesLoc = h.destination && h.destination.includes(activeLocShort);
                 return matchesQuery && matchesLoc;
             });
@@ -1683,18 +2109,22 @@
                         <div style="font-weight:bold; font-size:14px; margin-bottom:4px;">🚚 ${h.supplierName} <span style="font-size:12px; font-weight:normal; color:#666;">(👤 ${h.operatorName})</span></div>
                         ${itemsHtml ? `<div style="font-size:12px; margin-top:6px; background:#faf8f5; padding:6px; border-radius:4px;">${itemsHtml}</div>` : ''}
                         ${checkStatusHtml}
-                        <div style="margin-top:8px; text-align:right;"><button class="btn-action-del" onclick="deleteHistoryItemGuard(${idx})">🗑 Elimina</button></div>
+                        <div style="margin-top:8px; display:flex; justify-content:flex-end; gap:8px;">
+                            <button class="btn-action-reorder" onclick="reorderFromHistory(${h.id})">🔁 Riordina</button>
+                            <button class="btn-action-del" onclick="deleteHistoryItemGuard(${idx})">🗑 Elimina</button>
+                        </div>
                     </div>`;
             });
         };
 
-        // MAGAZZINO ED EDITOR ANAGRAFICA
+        // ====================================================================
+        // [SEZIONE 10: MAGAZZINO, BLOCCO ORDINI PER SEDE & NOTE PRODOTTO]
+        // ====================================================================
         window.toggleFavorite = async function(itemId) {
             if (!window.checkAuthGuard()) return;
             if (!window.currentUserProfile || window.currentUserProfile.role !== 'admin') {
                 return window.showAlert("🔒 Solo gli Admin possono gestire i preferiti dal Magazzino.");
             }
-
             const item = window.inventoryData.find(x => x.id === itemId);
             if (item) {
                 const newStatus = !item.isFavorite;
@@ -1703,17 +2133,28 @@
             }
         };
 
-        window.toggleAvailability = async function(itemId) {
+        window.toggleBlockOrder = async function(itemId, locKey) {
             if (!window.checkAuthGuard()) return;
             if (!window.currentUserProfile || window.currentUserProfile.role !== 'admin') {
-                return window.showAlert("🔒 Solo gli Admin possono gestire la disponibilità dei prodotti.");
+                return window.showAlert("🔒 Solo gli Admin possono bloccare o sbloccare gli ordini di un prodotto.");
             }
-
             const item = window.inventoryData.find(x => x.id === itemId);
             if (item) {
-                const newStatus = !(item.isAvailable !== false);
-                await updateDoc(doc(db, "inventory", String(itemId)), { isAvailable: newStatus });
-                window.showAlert(newStatus ? `🟢 ${item.name} segnato come Disponibile!` : `🔴 ${item.name} segnato come Non Disponibile.`);
+                const curVas = window.isItemOrderBlocked(item, 'vasastan');
+                const curOst = window.isItemOrderBlocked(item, 'ostermalm');
+                const newVas = locKey === 'vasastan' ? !curVas : curVas;
+                const newOst = locKey === 'ostermalm' ? !curOst : curOst;
+
+                await updateDoc(doc(db, "inventory", String(itemId)), {
+                    isOrderBlocked_vasastan: newVas,
+                    isOrderBlocked_ostermalm: newOst,
+                    isOrderBlocked: false,
+                    isAvailable: true
+                });
+
+                const locLabel = locKey === 'ostermalm' ? 'Östermalm' : 'Vasastan';
+                const isNowBlocked = locKey === 'ostermalm' ? newOst : newVas;
+                window.showAlert(isNowBlocked ? `⛔ ${item.name} bloccato per ${locLabel}!` : `✅ ${item.name} sbloccato per ${locLabel}!`);
             }
         };
 
@@ -1731,29 +2172,52 @@
                 const supObj = window.suppliersData.find(s => String(s.id) === String(item.supplierId));
                 const minVas = (item.minQty_vasastan !== undefined && item.minQty_vasastan !== null) ? item.minQty_vasastan : (item.minQty ?? 2);
                 const minOst = (item.minQty_ostermalm !== undefined && item.minQty_ostermalm !== null) ? item.minQty_ostermalm : 2;
-                const isAvail = item.isAvailable !== false;
+
+                const blockedVas = window.isItemOrderBlocked(item, 'vasastan');
+                const blockedOst = window.isItemOrderBlocked(item, 'ostermalm');
+
+                const btnVasText = blockedVas ? '🔓 Sblocca Vasastan' : '⛔ Blocca Vasastan';
+                const btnVasStyle = blockedVas
+                    ? 'background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;'
+                    : 'background:#f0fdf4; color:#166534; border:1px solid #bbf7d0;';
+
+                const btnOstText = blockedOst ? '🔓 Sblocca Östermalm' : '⛔ Blocca Östermalm';
+                const btnOstStyle = blockedOst
+                    ? 'background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;'
+                    : 'background:#f0fdf4; color:#166534; border:1px solid #bbf7d0;';
+
+                let blockedStatusHtml = '';
+                if (blockedVas && blockedOst) {
+                    blockedStatusHtml = `<div style="font-size:11px; font-weight:800; color:#991b1b; margin-top:4px;">⛔ Ordini Bloccati: Vasastan e Östermalm</div>`;
+                } else if (blockedVas) {
+                    blockedStatusHtml = `<div style="font-size:11px; font-weight:800; color:#991b1b; margin-top:4px;">⛔ Ordine Bloccato: Vasastan</div>`;
+                } else if (blockedOst) {
+                    blockedStatusHtml = `<div style="font-size:11px; font-weight:800; color:#991b1b; margin-top:4px;">⛔ Ordine Bloccato: Östermalm</div>`;
+                }
+
+                const noteHtml = item.note ? `<div class="item-note-pill">📝 ${item.note}</div>` : '';
 
                 c.innerHTML += `
                     <div class="card-item">
                         <div class="item-name-box" style="border-left-color:${supObj?.color || '#78350f'};">
                             <div class="item-name">
                                 <span>${item.name}</span>
-                                <div style="display:flex; gap:6px; align-items:center;">
-                                    <button class="star-toggle-btn" onclick="toggleAvailability(${item.id})" style="${isAvail ? 'background:#e0f2fe; color:#0369a1; border-color:#bae6fd;' : 'background:#fee2e2; color:#991b1b; border-color:#fca5a5;'}">
-                                        ${isAvail ? '🟢 Disponibile' : '🔴 Non Disp.'}
-                                    </button>
-                                    <button class="star-toggle-btn ${item.isFavorite ? 'active' : ''}" onclick="toggleFavorite(${item.id})">
-                                        ${item.isFavorite ? '⭐ Preferito' : '☆ Preferito'}
-                                    </button>
-                                </div>
+                                <button class="star-toggle-btn ${item.isFavorite ? 'active' : ''}" onclick="toggleFavorite(${item.id})">
+                                    ${item.isFavorite ? '⭐ Preferito' : '☆ Preferito'}
+                                </button>
                             </div>
                             <div class="item-subtext">Prezzo: ${item.price} SEK | Unità: ${item.unit}</div>
                             <div class="item-subtext" style="font-weight: 600; color: #b45309; margin-top: 4px;">
                                 📉 Min: Vasastan ${minVas} ${item.unit} | Östermalm ${minOst} ${item.unit}
                             </div>
+                            ${noteHtml}
+                            ${blockedStatusHtml}
+                            <div class="badges-row"><span class="category-label-tag">${window.getCategoryEmoji(item.category)} ${item.category}</span><span class="supplier-badge" style="background:${supObj?.color || '#78350f'}">${supObj?.name || 'N/D'}</span></div>
                         </div>
                         <div class="action-row-btn">
                             <button class="btn-action-edit" onclick="openAddModal(${item.id})">✏ Modifica</button>
+                            <button style="${btnVasStyle} padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;" onclick="toggleBlockOrder(${item.id}, 'vasastan')">${btnVasText}</button>
+                            <button style="${btnOstStyle} padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;" onclick="toggleBlockOrder(${item.id}, 'ostermalm')">${btnOstText}</button>
                             <button class="btn-action-del" onclick="deleteInventoryItem(${item.id})">🗑 Elimina</button>
                         </div>
                     </div>`;
@@ -1769,7 +2233,7 @@
             document.getElementById('new-price').value = '0';
             document.getElementById('new-min-vasastan').value = '2';
             document.getElementById('new-min-ostermalm').value = '2';
-            document.getElementById('new-is-available').checked = true;
+            document.getElementById('new-note').value = '';
             
             if (id) {
                 const item = window.inventoryData.find(x => x.id === id);
@@ -1782,7 +2246,7 @@
                     document.getElementById('new-min-ostermalm').value = (item.minQty_ostermalm !== undefined && item.minQty_ostermalm !== null) ? item.minQty_ostermalm : 2;
                     document.getElementById('new-price').value = item.price || 0; 
                     document.getElementById('new-unit').value = item.unit || 'Bottiglie';
-                    document.getElementById('new-is-available').checked = item.isAvailable !== false;
+                    document.getElementById('new-note').value = item.note || '';
                 }
             }
             document.getElementById('add-modal').classList.add('active'); 
@@ -1801,7 +2265,7 @@
             const supId = parseInt(document.getElementById('new-supplier-select').value);
             const price = parseFloat(document.getElementById('new-price').value) || 0;
             const unit = document.getElementById('new-unit').value;
-            const isAvailable = document.getElementById('new-is-available').checked;
+            const note = document.getElementById('new-note').value.trim();
             const valVas = parseFloat(document.getElementById('new-min-vasastan').value);
             const minVasastan = isNaN(valVas) ? 2 : valVas;
             const valOst = parseFloat(document.getElementById('new-min-ostermalm').value);
@@ -1809,13 +2273,14 @@
 
             if (idVal) {
                 await updateDoc(doc(db, "inventory", String(idVal)), { 
-                    name, category: cat, supplierId: supId, price, unit, minQty_vasastan: minVasastan, minQty_ostermalm: minOstermalm, isAvailable: isAvailable
+                    name, category: cat, supplierId: supId, price, unit, note, minQty_vasastan: minVasastan, minQty_ostermalm: minOstermalm
                 });
             } else {
                 const newId = Date.now();
                 await setDoc(doc(db, "inventory", String(newId)), { 
                     id: newId, name, category: cat, supplierId: supId, minQty_vasastan: minVasastan, minQty_ostermalm: minOstermalm, 
-                    orderQty_vasastan: 0, orderQty_ostermalm: 0, unit, price, qty_vasastan: 0, qty_ostermalm: 0, isFavorite: false, isAvailable: isAvailable 
+                    orderQty_vasastan: 0, orderQty_ostermalm: 0, unit, price, note, qty_vasastan: 0, qty_ostermalm: 0, 
+                    isFavorite: false, isOrderBlocked_vasastan: false, isOrderBlocked_ostermalm: false, isOrderBlocked: false, isAvailable: true 
                 });
             }
             closeAddModal(); window.showAlert("✅ Prodotto salvato in DEV!");
@@ -1823,7 +2288,9 @@
 
         window.deleteInventoryItem = async function(id) { if (window.checkAuthGuard() && confirm("Eliminare prodotto DEV?")) await deleteDoc(doc(db, "inventory", String(id))); };
 
-        // GESTIONE FORNITORI & PALETTE
+        // ====================================================================
+        // [SEZIONE 11: FORNITORI & PALETTE COLORI]
+        // ====================================================================
         window.renderSupplierColorGrid = function(selectedHex) {
             const grid = document.getElementById('supplier-color-palette-grid');
             if (!grid) return;
@@ -1967,11 +2434,19 @@
             }
         };
 
-        // EXPORT EXCEL CORRETTO MULTI-FOGLIO
+        // ====================================================================
+        // [SEZIONE 12: EXPORT EXCEL (ON-DEMAND) & REPORT CONSUMI AVANZATO]
+        // ====================================================================
         window.promptExportExcelModal = () => { if (!window.checkAuthGuard()) return; window.closeAll(); document.getElementById('export-excel-modal').classList.add('active'); document.getElementById('overlay').classList.add('active'); };
         window.closeExportExcelModal = () => { document.getElementById('export-excel-modal').classList.remove('active'); document.getElementById('overlay').classList.remove('active'); };
 
-        window.generateAndExportExcel = function() {
+        window.generateAndExportExcel = async function() {
+            try {
+                await window.ensureXlsxLoaded();
+            } catch(e) {
+                return window.showAlert("❌ Errore caricamento libreria Excel.");
+            }
+
             const type = document.getElementById('export-type-select').value;
             const opName = window.currentUserProfile ? window.currentUserProfile.name : 'Operatore';
             const locName = window.activeLocation || 'Magari DEV';
@@ -1997,113 +2472,219 @@
 
                 rows.push([""]);
                 rows.push([`TOTAL ${titleHeader.toUpperCase()}`, "", "", "", totalStockSum, parseFloat(totalValueSum.toFixed(2)), ""]);
-                return XLSX.utils.aoa_to_sheet(rows);
+                return window.XLSX.utils.aoa_to_sheet(rows);
             };
 
-            const wb = XLSX.utils.book_new();
+            const wb = window.XLSX.utils.book_new();
             const foodItems = window.inventoryData.filter(i => !isAlcoholCategory(i.category)).sort((a, b) => a.name.localeCompare(b.name));
             const alcoholItems = window.inventoryData.filter(i => isAlcoholCategory(i.category)).sort((a, b) => a.name.localeCompare(b.name));
 
             if (type === 'food' || type === 'all') {
-                XLSX.utils.book_append_sheet(wb, buildStandardSheetData(foodItems, "Food & Supplies"), "Food & Supplies");
+                window.XLSX.utils.book_append_sheet(wb, buildStandardSheetData(foodItems, "Food & Supplies"), "Food & Supplies");
             }
             if (type === 'alcohol' || type === 'all') {
-                XLSX.utils.book_append_sheet(wb, buildStandardSheetData(alcoholItems, "Alcohol & Beverages"), "Alcohol & Beverages");
+                window.XLSX.utils.book_append_sheet(wb, buildStandardSheetData(alcoholItems, "Alcohol & Beverages"), "Alcohol & Beverages");
             }
 
             const cleanLoc = locName.split(' ')[0];
             const dateStr = new Date().toISOString().split('T')[0];
             
-            XLSX.writeFile(wb, `Inventory_Magari_DEV_${cleanLoc}_${dateStr}.xlsx`);
+            window.XLSX.writeFile(wb, `Inventory_Magari_DEV_${cleanLoc}_${dateStr}.xlsx`);
             closeExportExcelModal(); 
             window.showAlert("📊 File Excel DEV scaricato!");
         };
 
-        // REPORT CONSUMI CON FILTRO MESE
         window.toggleReportPeriodInputs = function() {
             const p = document.getElementById('report-period-type')?.value;
             const grp = document.getElementById('report-month-select-group');
+            const picker = document.getElementById('report-month-picker');
             if (grp) grp.style.display = (p === 'month') ? 'block' : 'none';
+            if (p === 'month' && picker && !picker.value) {
+                const now = new Date();
+                picker.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            }
         };
 
-        window.generateRealReport = function() {
+        window.generateRealReport = async function() {
             if (!window.checkAuthGuard()) return;
 
             const periodType = document.getElementById('report-period-type').value;
-            const monthVal = document.getElementById('report-month-picker').value;
+            let monthVal = document.getElementById('report-month-picker').value;
+            const groupMode = document.getElementById('report-group-mode').value;
             const resultsContainer = document.getElementById('report-results-container');
             const titleDisplay = document.getElementById('report-title-display');
-            const alcTbody = document.querySelector('#table-alcohol-report tbody');
-            const foodTbody = document.querySelector('#table-food-report tbody');
+            const dynamicContent = document.getElementById('report-dynamic-content');
             const grandTotalBox = document.getElementById('grand-total-report-box');
 
-            if (periodType === 'month' && !monthVal) return window.showAlert("⚠️ Seleziona un mese per generare il report.");
+            if (periodType === 'month' && !monthVal) {
+                const now = new Date();
+                monthVal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                document.getElementById('report-month-picker').value = monthVal;
+            }
 
-            const isAlcohol = (cat) => (cat === 'Alcolici' || cat === 'Bevande');
             const activeLocShort = window.activeLocation ? window.activeLocation.split(' ')[0] : '';
-
-            let itemTotals = {}; 
+            const isAlcoholCategory = (cat) => (cat === 'Alcolici' || cat === 'Bevande');
+            let aggregatedItems = [];
 
             if (periodType === 'stock') {
                 titleDisplay.innerText = `📊 Report Valore Giacenze DEV (${window.activeLocation || 'Tutte le sedi'})`;
                 window.inventoryData.forEach(item => {
                     const qty = window.getQty(item);
                     if (qty > 0) {
-                        itemTotals[item.name] = { qty: qty, price: item.price || 0, unit: item.unit, isAlc: isAlcohol(item.category) };
+                        const sup = window.suppliersData.find(s => String(s.id) === String(item.supplierId))?.name || 'N/D';
+                        const price = item.price || 0;
+                        aggregatedItems.push({
+                            name: item.name, qty, price,
+                            totalCost: parseFloat((qty * price).toFixed(2)),
+                            category: item.category || 'Altro',
+                            supplierName: sup,
+                            unit: item.unit
+                        });
                     }
                 });
             } else {
                 const label = periodType === 'month' ? `Mese: ${monthVal}` : 'Totale Storico DEV';
                 titleDisplay.innerText = `📋 Report Consumi DEV (${label} - ${window.activeLocation || 'Tutte le sedi'})`;
 
-                const filteredHistory = window.orderHistoryData.filter(h => {
-                    const matchesLoc = !activeLocShort || (h.destination && h.destination.includes(activeLocShort));
-                    if (!matchesLoc) return false;
+                let fullHistory = window.orderHistoryData;
+                try {
+                    const fullSnap = await getDocs(collection(db, "history"));
+                    fullHistory = fullSnap.docs.map(d => d.data());
+                } catch(e) {}
 
-                    if (periodType === 'month' && monthVal) {
-                        const parts = (h.timestamp || '').split(',')[0].split('/');
-                        if (parts.length === 3) {
-                            const orderYearMonth = `${parts[2].trim()}-${parts[1].trim().padStart(2, '0')}`;
-                            return orderYearMonth === monthVal;
+                const filteredHistory = fullHistory.filter(h => {
+                    const matchLoc = !activeLocShort || (h.destination && h.destination.includes(activeLocShort));
+                    if (!matchLoc) return false;
+                    if (periodType === 'month') {
+                        if (!h.timestamp) return false;
+                        let hMonth = "";
+                        if (h.timestamp.includes('/')) {
+                            const parts = h.timestamp.split(',')[0].trim().split('/');
+                            if (parts.length === 3) hMonth = `${parts[2]}-${parts[1].padStart(2, '0')}`;
+                        } else if (h.timestamp.includes('-')) {
+                            const parts = h.timestamp.split('T')[0].split('-');
+                            if (parts.length >= 2) hMonth = `${parts[0]}-${parts[1].padStart(2, '0')}`;
                         }
+                        return hMonth === monthVal;
                     }
                     return true;
                 });
 
+                let map = {};
                 filteredHistory.forEach(h => {
                     if (Array.isArray(h.items)) {
                         h.items.forEach(it => {
                             const invMatch = window.inventoryData.find(x => x.id === it.id || x.name.toLowerCase() === it.name.toLowerCase());
+                            const cat = invMatch ? (invMatch.category || 'Altro') : 'Altro';
                             const price = invMatch ? (invMatch.price || 0) : 0;
-                            const isAlc = invMatch ? isAlcohol(invMatch.category) : false;
-
-                            if (!itemTotals[it.name]) itemTotals[it.name] = { qty: 0, price: price, unit: it.unit, isAlc: isAlc };
-                            itemTotals[it.name].qty += parseFloat(it.qty) || 0;
+                            const supName = h.supplierName || 'Fornitore';
+                            const key = `${it.name}_${supName}`;
+                            if (!map[key]) {
+                                map[key] = { name: it.name, qty: 0, price, category: cat, supplierName: supName, unit: it.unit };
+                            }
+                            map[key].qty += parseFloat(it.qty) || 0;
                         });
                     }
                 });
+
+                Object.values(map).forEach(i => {
+                    i.totalCost = parseFloat((i.qty * i.price).toFixed(2));
+                    aggregatedItems.push(i);
+                });
             }
 
-            alcTbody.innerHTML = ''; foodTbody.innerHTML = '';
-            let totalAlcCost = 0, totalFoodCost = 0;
+            if (aggregatedItems.length === 0) {
+                dynamicContent.innerHTML = '<div style="background:white; padding:20px; text-align:center; border-radius:8px; color:#666; font-weight:bold;">Nessun dato registrato per il periodo selezionato.</div>';
+                grandTotalBox.innerHTML = `💰 COSTO TOTALE DEV: 0.00 SEK`;
+                resultsContainer.style.display = 'block';
+                return;
+            }
 
-            Object.keys(itemTotals).sort().forEach(name => {
-                const data = itemTotals[name];
-                const cost = parseFloat((data.qty * data.price).toFixed(2));
-                const rowHtml = `<tr><td><b>${name}</b></td><td>${data.qty} ${data.unit}</td><td>${cost.toFixed(2)} SEK</td></tr>`;
+            let overallGrandTotal = 0;
+            dynamicContent.innerHTML = '';
 
-                if (data.isAlc) { alcTbody.innerHTML += rowHtml; totalAlcCost += cost; }
-                else { foodTbody.innerHTML += rowHtml; totalFoodCost += cost; }
-            });
+            if (groupMode === 'category') {
+                let categoriesMap = {};
+                aggregatedItems.forEach(item => {
+                    if (!categoriesMap[item.category]) categoriesMap[item.category] = [];
+                    categoriesMap[item.category].push(item);
+                });
 
-            const grandTotal = parseFloat((totalAlcCost + totalFoodCost).toFixed(2));
-            grandTotalBox.innerHTML = `💰 COSTO TOTALE DEV: <span style="font-size:16px;">${grandTotal.toFixed(2)} SEK</span>`;
+                let totalBev = 0, totalFood = 0, hasBev = false, hasFood = false;
+                let bevHtml = `<div style="background:white; padding:14px; border-radius:10px; margin-bottom:16px; border:1px solid #cbd5e1;">
+                    <h4 style="font-size:15px; color:#1e3a8a; border-bottom:2px solid #2563eb; padding-bottom:6px; margin-bottom:10px;">🍷 BEVERAGE & ALCOLICI</h4>`;
+                let foodHtml = `<div style="background:white; padding:14px; border-radius:10px; margin-bottom:16px; border:1px solid #cbd5e1;">
+                    <h4 style="font-size:15px; color:#1b5e20; border-bottom:2px solid #2e7d32; padding-bottom:6px; margin-bottom:10px;">🍕 FOOD & CONSUMABILI</h4>`;
 
+                Object.keys(categoriesMap).sort().forEach(catName => {
+                    const items = categoriesMap[catName];
+                    let catSubtotal = 0;
+                    let tableRows = items.map(i => {
+                        catSubtotal += i.totalCost;
+                        return `<tr><td><b>${i.name}</b> <span style="font-size:10px; color:#666;">(${i.supplierName})</span></td><td style="text-align:center;">${i.qty} ${i.unit}</td><td style="text-align:right;">${i.totalCost.toFixed(2)} SEK</td></tr>`;
+                    }).join('');
+
+                    const catBlock = `
+                        <div style="margin-bottom:12px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
+                            <div style="font-weight:bold; font-size:13px; color:#b45309; margin-bottom:6px;">${window.getCategoryEmoji(catName)} ${catName}</div>
+                            <table class="report-table" style="width:100%; font-size:12px; background:white;">
+                                <thead><tr style="background:#f1f5f9;"><th>Prodotto</th><th style="text-align:center;">Qtà</th><th style="text-align:right;">Totale</th></tr></thead>
+                                <tbody>${tableRows}</tbody>
+                                <tfoot><tr><td colspan="2" style="font-weight:bold; text-align:right;">Sottototale ${catName}:</td><td style="text-align:right; font-weight:bold; color:#b45309;">${catSubtotal.toFixed(2)} SEK</td></tr></tfoot>
+                            </table>
+                        </div>`;
+
+                    if (isAlcoholCategory(catName)) { bevHtml += catBlock; totalBev += catSubtotal; hasBev = true; }
+                    else { foodHtml += catBlock; totalFood += catSubtotal; hasFood = true; }
+                });
+
+                bevHtml += `<div style="text-align:right; font-size:14px; font-weight:800; color:#1e3a8a; background:#eff6ff; padding:8px 12px; border-radius:6px; border:1px solid #bfdbfe; margin-top:8px;">🍹 TOTALE BEVERAGE: ${totalBev.toFixed(2)} SEK</div></div>`;
+                foodHtml += `<div style="text-align:right; font-size:14px; font-weight:800; color:#1b5e20; background:#f0fdf4; padding:8px 12px; border-radius:6px; border:1px solid #bbf7d0; margin-top:8px;">🍕 TOTALE FOOD: ${totalFood.toFixed(2)} SEK</div></div>`;
+
+                if (hasBev) dynamicContent.innerHTML += bevHtml;
+                if (hasFood) dynamicContent.innerHTML += foodHtml;
+                overallGrandTotal = totalBev + totalFood;
+            } else {
+                let suppliersMap = {};
+                aggregatedItems.forEach(item => {
+                    if (!suppliersMap[item.supplierName]) suppliersMap[item.supplierName] = [];
+                    suppliersMap[item.supplierName].push(item);
+                });
+
+                Object.keys(suppliersMap).sort().forEach(supName => {
+                    const items = suppliersMap[supName];
+                    const supObj = window.suppliersData.find(s => s.name === supName);
+                    const supColor = supObj?.color || '#1565c0';
+                    let supSubtotal = 0;
+
+                    let tableRows = items.map(i => {
+                        supSubtotal += i.totalCost;
+                        return `<tr><td><b>${i.name}</b> <span style="font-size:10px; color:#666;">(${window.getCategoryEmoji(i.category)} ${i.category})</span></td><td style="text-align:center;">${i.qty} ${i.unit}</td><td style="text-align:right;">${i.totalCost.toFixed(2)} SEK</td></tr>`;
+                    }).join('');
+
+                    overallGrandTotal += supSubtotal;
+                    dynamicContent.innerHTML += `
+                        <div style="background:white; padding:14px; border-radius:10px; margin-bottom:14px; border:1px solid #cbd5e1; border-left:5px solid ${supColor};">
+                            <div style="font-weight:800; font-size:16px; color:${supColor}; margin-bottom:8px;">🚚 ${supName}</div>
+                            <table class="report-table" style="width:100%; font-size:12px; background:white;">
+                                <thead><tr style="background:#f1f5f9;"><th>Prodotto</th><th style="text-align:center;">Qtà</th><th style="text-align:right;">Totale</th></tr></thead>
+                                <tbody>${tableRows}</tbody>
+                            </table>
+                            <div style="text-align:right; font-size:13px; font-weight:800; color:${supColor}; background:#f8fafc; padding:8px 12px; border-radius:6px; border:1px solid #e2e8f0; margin-top:8px;">
+                                💰 Spesa Totale con ${supName}: ${supSubtotal.toFixed(2)} SEK
+                            </div>
+                        </div>`;
+                });
+            }
+
+            grandTotalBox.innerHTML = `💰 COSTO TOTALE DEV: <span style="font-size:18px;">${overallGrandTotal.toFixed(2)} SEK</span>`;
             resultsContainer.style.display = 'block';
             window.showAlert("📊 Report DEV generato!");
         };
 
-        // BUG & RESET OPERATIONS
+        // ====================================================================
+        // [SEZIONE 13: BUG REPORT & RESET DEV]
+        // ====================================================================
         window.submitBugReport = async function() {
             if (!window.checkAuthGuard()) return;
             const desc = document.getElementById('bug-desc-input').value.trim();
@@ -2140,7 +2721,7 @@
 
         window.deleteHistoryItemGuard = async function(idx) {
             if (!window.checkAuthGuard()) return;
-            if (confirm("Eliminare dalla storico DEV?")) {
+            if (confirm("Eliminare dallo storico DEV?")) {
                 await deleteDoc(doc(db, "history", String(window.orderHistoryData[idx].id)));
             }
         };
@@ -2163,7 +2744,8 @@
             if (!window.checkAuthGuard()) return;
             if (confirm("Svuotare lo storico ordini DEV?")) {
                 const batch = writeBatch(db);
-                window.orderHistoryData.forEach(h => batch.delete(doc(db, "history", String(h.id))));
+                const snap = await getDocs(collection(db, "history"));
+                snap.forEach(d => batch.delete(doc(db, "history", d.id)));
                 await batch.commit(); window.showAlert("🗑️ Storico DEV svuotato!");
             }
         };
@@ -2183,7 +2765,8 @@
             if (confirm("RESET TOTALE DATABASE DEV TEST?")) {
                 const batch = writeBatch(db);
                 window.inventoryData.forEach(i => batch.delete(doc(db, "inventory", String(i.id))));
-                window.orderHistoryData.forEach(h => batch.delete(doc(db, "history", String(h.id))));
+                const histSnap = await getDocs(collection(db, "history"));
+                histSnap.forEach(h => batch.delete(doc(db, "history", h.id)));
                 window.bugReportsData.forEach(b => batch.delete(doc(db, "bugReports", String(b.id))));
                 window.suppliersData.forEach(s => batch.delete(doc(db, "suppliers", String(s.id))));
                 window.defaultSuppliers.forEach(s => batch.set(doc(db, "suppliers", String(s.id)), s));
@@ -2194,6 +2777,7 @@
         const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
         const datePicker = document.getElementById('order-date-picker');
         if (datePicker) { datePicker.min = tomorrow; datePicker.value = tomorrow; }
+        window.toggleReportPeriodInputs();
     </script>
 </body>
 </html>
