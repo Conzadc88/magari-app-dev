@@ -4,7 +4,7 @@
 <!--
 ====================================================================
 [MAGARI APP - DEVELOPMENT / TEST ENVIRONMENT]
-- VERSION: v4.3.6-DEV
+- VERSION: v4.3.7-DEV
 - FIREBASE PROJECT: magari-app-dev (ISOLATO DALLA PRODUZIONE)
 - FEATURES:
   1. Ottimizzazione Avvio (Lazy Render, Debounce Firestore, SheetJS On-Demand, Limit 40 Storico, Riprendi Sede Rapida)
@@ -14,6 +14,7 @@
   5. Tasto "Riordina" nello Storico Ordini
   6. Pulsante "Copia Testo Ordine" nel Riepilogo
   7. Campo "Note Operative" sui prodotti
+  8. Report Consumi basato su Ordini Verificati & Quantità Effettivamente Ricevute (receivedQty) + Avviso Ordini Da Controllare
 ====================================================================
 -->
     <meta charset="UTF-8">
@@ -32,11 +33,11 @@
     <meta name="apple-mobile-web-app-title" content="Magari DEV">
     
     <!-- Icone Schermata Home & Favicon -->
-    <link rel="manifest" href="manifest.json?v=4.3.6-dev">
-    <link rel="apple-touch-icon" href="logo-square.png?v=4.3.6-dev">
-    <link rel="icon" type="image/png" href="logo-square.png?v=4.3.6-dev">
+    <link rel="manifest" href="manifest.json?v=4.3.7-dev">
+    <link rel="apple-touch-icon" href="logo-square.png?v=4.3.7-dev">
+    <link rel="icon" type="image/png" href="logo-square.png?v=4.3.7-dev">
 
-    <title>Magari v4.3.6 [DEV TEST]</title>
+    <title>Magari v4.3.7 [DEV TEST]</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -234,7 +235,7 @@
     <div class="page-lock-banner" id="location-guard-banner" style="display: flex; position: fixed; z-index: 3000; padding-top: 90px;">
         <div class="page-lock-box" style="max-width: 340px;">
             <div style="font-size: 32px; margin-bottom: 8px;">🧪</div>
-            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.3.6)</h3>
+            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.3.7)</h3>
             <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Ambiente di test isolato (<b>magari-app-dev</b>). Seleziona il locale per iniziare.</p>
             <div id="quick-resume-location-box" style="display:none; margin-bottom: 10px;">
                 <button id="btn-quick-resume-loc" class="btn-save" style="width:100%; padding: 12px; font-size: 14px; background: linear-gradient(135deg, #b45309, #78350f); border: 2px solid #fde68a;" onclick="resumeLastLocation()">⚡ Riprendi Ultima Sede</button>
@@ -254,7 +255,7 @@
             <div class="drawer-header" style="text-align: center;">
                 <img src="logo-header.png" alt="Magari Logo" style="max-width: 170px; height: auto; margin-bottom: 4px;" onerror="this.style.display='none'; document.getElementById('drawer-text-fallback').style.display='block';">
                 <div id="drawer-text-fallback" class="brand-title" style="display:none; font-size: 24px;">MAGARI</div>
-                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.3.6</div>
+                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.3.7</div>
             </div>
 
             <!-- USER ACCOUNT BANNER NELLO MENU -->
@@ -290,7 +291,7 @@
             <div class="header-brand-text">
                 <img src="logo-header.png" alt="Magari" style="height: 34px; width: auto;" onerror="this.style.display='none'; document.getElementById('header-text-fallback').style.display='block';">
                 <div id="header-text-fallback" class="brand-title" style="display:none;">MAGARI</div>
-                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.3.6</div>
+                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.3.7</div>
             </div>
             <div class="page-badge" id="page-title">Ordini DEV</div>
         </div>
@@ -459,8 +460,8 @@
                 <div class="form-group">
                     <label>Periodo Report:</label>
                     <select id="report-period-type" class="form-control" onchange="toggleReportPeriodInputs()">
-                        <option value="total">Totale Storico Ordini</option>
-                        <option value="month" selected>Mese Specifico</option>
+                        <option value="total">Totale Storico Ordini Verificati</option>
+                        <option value="month" selected>Mese Specifico (Ordini Verificati)</option>
                         <option value="stock">Giacenze Attuali</option>
                     </select>
                 </div>
@@ -479,6 +480,7 @@
             </div>
             <div id="report-results-container" style="display:none; padding:16px;">
                 <h3 id="report-title-display" style="font-size:15px; font-weight:800; margin-bottom:12px; color:#b45309; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;"></h3>
+                <div id="report-unverified-warning" style="display:none; background:#fffbeb; border:1px solid #f59e0b; border-left:4px solid #d97706; color:#92400e; padding:12px; border-radius:8px; margin-bottom:14px; font-size:12px; line-height:1.4;"></div>
                 <div id="report-dynamic-content"></div>
                 <div id="grand-total-report-box" style="margin-top:16px; padding:14px; background:#78350f; color:white; border-radius:10px; font-weight:800; font-size:16px; text-align:right; box-shadow:0 4px 12px rgba(0,0,0,0.15);"></div>
             </div>
@@ -487,7 +489,7 @@
         <!-- 7. FAQ & GUIDA RAPIDA -->
         <div id="view-faq" class="view-section">
             <div class="top-bar-container">
-                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.3.6)</div>
+                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.3.7)</div>
                 <div style="font-size:12px; color:var(--text-secondary);">Manuale operativo ed elenco funzionalità testate in DEV.</div>
             </div>
             <div class="content-list">
@@ -498,21 +500,21 @@
                     </div>
                 </div>
                 <div class="faq-item-box">
-                    <div class="faq-question">⛔ 2. Blocco Ordini separato per Sede</div>
+                    <div class="faq-question">📊 2. Report Consumi su Consegne Reali</div>
+                    <div class="faq-answer">
+                        Il <b>Report Consumi</b> conteggia <b>solo gli ordini verificati</b> nello Storico e calcola i costi sulle <b>quantità effettivamente ricevute</b> (escludendo eventuali prodotti mancanti). Se ci sono ordini ancora <i>Da Controllare</i> nel periodo, viene mostrato un avviso dedicato.
+                    </div>
+                </div>
+                <div class="faq-item-box">
+                    <div class="faq-question">⛔ 3. Blocco Ordini separato per Sede</div>
                     <div class="faq-answer">
                         In <b>Magazzino</b> puoi bloccare o sbloccare un articolo separatamente per <b>Vasastan</b> o <b>Östermalm</b>. Nel locale bloccato l'articolo mostra <b>⛔ NON ORDINABILE</b>.
                     </div>
                 </div>
                 <div class="faq-item-box">
-                    <div class="faq-question">⚡ 3. Riempi Sotto-Scorta & Riordina</div>
+                    <div class="faq-question">⚡ 4. Riempi Sotto-Scorta, Riordina & Trasferimenti</div>
                     <div class="faq-answer">
-                        In <b>Ordini</b> premi <b>⚡ Riempi Sotto-Scorta Automatico</b> per impostare subito le quantità mancanti rispetto alla scorta minima, oppure usa <b>🔁 Riordina</b> nello <b>Storico</b> per ripetere un ordine precedente.
-                    </div>
-                </div>
-                <div class="faq-item-box">
-                    <div class="faq-question">🔄 4. Trasferimento Merce tra Sedi</div>
-                    <div class="faq-answer">
-                        In <b>Scorte</b> usa <b>🔄 Trasferisci tra Sedi</b> per registrare spostamenti di merce tra Vasastan e Östermalm aggiornando entrambe le giacenze in un solo passaggio.
+                        In <b>Ordini</b> premi <b>⚡ Riempi Sotto-Scorta Automatico</b> per impostare subito le quantità mancanti; in <b>Storico</b> usa <b>🔁 Riordina</b> per ripetere un ordine; in <b>Scorte</b> usa <b>🔄 Trasferisci tra Sedi</b> per spostare merce tra Vasastan e Östermalm.
                     </div>
                 </div>
             </div>
@@ -538,7 +540,7 @@
                 <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
             </div>
             <div class="settings-card">
-                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.3.6)</h3>
+                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.3.7)</h3>
 
                 <!-- PUBBLICAZIONE AVVISO STAFF -->
                 <div style="background:#fefbf3; border:1px solid #f3e8d2; padding:12px; border-radius:10px; margin-top:8px;">
@@ -574,7 +576,7 @@
 
         <!-- FOOTER FIRMA DEVELOPER -->
         <footer style="background: linear-gradient(135deg, #78350f, #451a03); color:#fffbe8; text-align:center; padding:16px 14px; font-size:11px; border-top:1px solid #92400e; margin-top:auto; width:100%; position:relative; z-index:80;">
-            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.3.6-DEV</span></div>
+            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.3.7-DEV</span></div>
             <div style="margin-top:6px; font-size:11px; color:#ffffff;">
                 Sviluppato da <span style="color:#ffffff; font-weight:bold; background:rgba(0,0,0,0.25); padding:2px 6px; border-radius:4px;">Nicolas Cappiello</span>
             </div>
@@ -605,7 +607,7 @@
 
     <!-- MODALE AUTHENTICATION (ACCESSO RAPIDO 1-TAP) -->
     <div class="modal" id="auth-modal">
-        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.3.6</div>
+        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.3.7</div>
         <div style="display:flex; justify-content:center; gap:10px; margin-bottom:12px;">
             <button id="tab-btn-login" onclick="switchAuthTab('login')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #b45309; background:#b45309; color:white;">Login</button>
             <button id="tab-btn-register" onclick="switchAuthTab('register')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155;">Nuovo Account DEV</button>
@@ -686,7 +688,7 @@
 
     <div class="modal" id="verify-delivery-modal" style="max-width: 520px;">
         <div class="modal-title">✍️ Verifica Consegna & Storno (DEV)</div>
-        <div style="font-size: 13px; color: #555; margin-bottom: 10px;">Inserisci le quantità effettivamente ricevute per accreditarle in giacenza DEV.</div>
+        <div style="font-size: 13px; color: #555; margin-bottom: 10px;">Inserisci le quantità effettivamente ricevute per accreditarle in giacenza DEV e aggiornare il Report Consumi reale.</div>
         <div id="verify-items-checklist-container" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; margin-bottom:12px; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"></div>
         <div class="form-group"><label style="font-weight:bold; color:#b45309;">📝 Note / Messaggio (Opzionale):</label><input type="text" id="verify-note-input" class="form-control" placeholder="es. Prova verifica..."></div>
         <div class="modal-actions"><button class="btn-cancel" onclick="closeVerifyDeliveryModal()">Annulla</button><button class="btn-save" onclick="submitDeliveryVerification()" style="background:#1b5e20;">✅ Conferma e Storna DEV</button></div>
@@ -1972,7 +1974,7 @@
         window.closeSummaryModal = () => { document.getElementById('summary-modal').classList.remove('active'); document.getElementById('overlay').classList.remove('active'); };
 
         // ====================================================================
-        // [SEZIONE 9: STORICO ORDINI, VERIFICA & RIORDINA RAPIDO]
+        // [SEZIONE 9: STORICO ORDINI, VERIFICA REALE & RIORDINA RAPIDO]
         // ====================================================================
         window.reorderFromHistory = async function(historyId) {
             if (!window.checkAuthGuard()) return;
@@ -2048,10 +2050,15 @@
             let discrepancies = customNote ? [customNote] : [];
             const batch = writeBatch(db);
             
-            entry.items.forEach((it, idx) => {
+            const updatedItems = entry.items.map((it, idx) => {
+                const orderedQty = parseFloat(it.qty) || 0;
                 const receivedInput = document.getElementById(`verify-item-qty-${idx}`);
-                const receivedQty = receivedInput ? parseFloat(receivedInput.value) || 0 : it.qty;
-                if (receivedQty !== it.qty) discrepancies.push(`${it.name}: attesi ${it.qty}, ricevuti ${receivedQty}`);
+                const parsedVal = receivedInput ? parseFloat(receivedInput.value) : orderedQty;
+                const receivedQty = isNaN(parsedVal) ? 0 : Math.max(0, parsedVal);
+
+                if (receivedQty !== orderedQty) {
+                    discrepancies.push(`${it.name}: ordinati ${orderedQty}, ricevuti ${receivedQty}`);
+                }
 
                 if (receivedQty > 0) {
                     let invItem = window.inventoryData.find(x => x.id === it.id || x.name.toLowerCase() === it.name.toLowerCase());
@@ -2060,16 +2067,25 @@
                         batch.update(doc(db, "inventory", String(invItem.id)), window.getStockUpdatesObj(newQty, opName));
                     }
                 }
+
+                return {
+                    ...it,
+                    qty: orderedQty,
+                    receivedQty: receivedQty
+                };
             });
 
             const nowStr = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
             batch.update(doc(db, "history", String(entry.id)), {
-                checked: true, checkedBy: opName, checkedAt: nowStr,
+                items: updatedItems,
+                checked: true,
+                checkedBy: opName,
+                checkedAt: nowStr,
                 verificationDetails: discrepancies.length > 0 ? discrepancies.join(' | ') : "Merce completa al 100%"
             });
 
             await batch.commit();
-            closeVerifyDeliveryModal(); window.showAlert("✅ Merce verificata e aggiunta alle giacenze DEV!");
+            closeVerifyDeliveryModal(); window.showAlert("✅ Merce verificata, giacenze aggiornate e Report Consumi allineato!");
         };
 
         window.filterHistoryItems = function() {
@@ -2088,8 +2104,21 @@
             if (filtered.length === 0) return c.innerHTML = '<div style="padding:16px; text-align:center; color:#666;">Nessun ordine nello storico DEV.</div>';
 
             filtered.forEach((h, idx) => {
-                let itemsHtml = Array.isArray(h.items) ? h.items.map(it => `• ${it.name}: <b>${it.qty} ${it.unit}</b>`).join('<br>') : '';
                 const isChecked = h.checked === true;
+                let itemsHtml = Array.isArray(h.items) ? h.items.map(it => {
+                    const ordQ = parseFloat(it.qty) || 0;
+                    const hasRec = isChecked && it.receivedQty !== undefined && it.receivedQty !== null;
+                    const recQ = hasRec ? (parseFloat(it.receivedQty) || 0) : ordQ;
+
+                    if (hasRec && recQ !== ordQ) {
+                        if (recQ === 0) {
+                            return `• ${it.name}: <span style="text-decoration:line-through; color:#94a3b8;">ordinati ${ordQ} ${it.unit}</span> ➡️ <b style="color:#dc2626;">0 ${it.unit} (MANCANTE)</b>`;
+                        }
+                        return `• ${it.name}: ordinati ${ordQ} ${it.unit} ➡️ <b style="color:#b45309;">ricevuti ${recQ} ${it.unit}</b>`;
+                    }
+                    return `• ${it.name}: <b>${ordQ} ${it.unit}</b>`;
+                }).join('<br>') : '';
+
                 let checkStatusHtml = '';
 
                 if (!isChecked) {
@@ -2098,7 +2127,7 @@
                             <span>⚠️ <b>Da Controllare</b></span><button class="btn-save" style="padding:6px 10px; font-size:11px; background:#dc2626;" onclick="openVerifyDeliveryModal(${h.id})">✍️ Verifica DEV</button>
                         </div>`;
                 } else if (h.verificationDetails && !h.verificationDetails.includes("100%")) {
-                    checkStatusHtml = `<div style="background:#fffbe8; border:1px solid #fde68a; padding:8px; border-radius:6px; font-size:12px; color:#b45309; margin-top:8px;">⚠ <b>Discrepanze:</b> ${h.verificationDetails}</div>`;
+                    checkStatusHtml = `<div style="background:#fffbe8; border:1px solid #fde68a; padding:8px; border-radius:6px; font-size:12px; color:#b45309; margin-top:8px;">⚠ <b>Discrepanze (${h.checkedBy || 'Staff'}):</b> ${h.verificationDetails}</div>`;
                 } else {
                     checkStatusHtml = `<div style="background:#f0fdf4; border:1px solid #bbf7d0; padding:8px; border-radius:6px; font-size:12px; color:#166534; margin-top:8px;">✅ <b>Completo</b> (${h.checkedBy} - ${h.checkedAt})</div>`;
                 }
@@ -2107,7 +2136,7 @@
                     <div class="history-card" style="border-left: 4px solid ${!isChecked ? '#dc2626' : (h.verificationDetails && !h.verificationDetails.includes("100%") ? '#f59e0b' : '#166534')};">
                         <div class="history-header"><span>🕒 ${h.timestamp}</span><span>📍 ${h.destination}</span></div>
                         <div style="font-weight:bold; font-size:14px; margin-bottom:4px;">🚚 ${h.supplierName} <span style="font-size:12px; font-weight:normal; color:#666;">(👤 ${h.operatorName})</span></div>
-                        ${itemsHtml ? `<div style="font-size:12px; margin-top:6px; background:#faf8f5; padding:6px; border-radius:4px;">${itemsHtml}</div>` : ''}
+                        ${itemsHtml ? `<div style="font-size:12px; margin-top:6px; background:#faf8f5; padding:6px; border-radius:4px; line-height:1.45;">${itemsHtml}</div>` : ''}
                         ${checkStatusHtml}
                         <div style="margin-top:8px; display:flex; justify-content:flex-end; gap:8px;">
                             <button class="btn-action-reorder" onclick="reorderFromHistory(${h.id})">🔁 Riordina</button>
@@ -2435,7 +2464,7 @@
         };
 
         // ====================================================================
-        // [SEZIONE 12: EXPORT EXCEL (ON-DEMAND) & REPORT CONSUMI AVANZATO]
+        // [SEZIONE 12: EXPORT EXCEL (ON-DEMAND) & REPORT CONSUMI SU CONSEGNE REALI]
         // ====================================================================
         window.promptExportExcelModal = () => { if (!window.checkAuthGuard()) return; window.closeAll(); document.getElementById('export-excel-modal').classList.add('active'); document.getElementById('overlay').classList.add('active'); };
         window.closeExportExcelModal = () => { document.getElementById('export-excel-modal').classList.remove('active'); document.getElementById('overlay').classList.remove('active'); };
@@ -2513,6 +2542,7 @@
             const groupMode = document.getElementById('report-group-mode').value;
             const resultsContainer = document.getElementById('report-results-container');
             const titleDisplay = document.getElementById('report-title-display');
+            const unverifiedWarningBox = document.getElementById('report-unverified-warning');
             const dynamicContent = document.getElementById('report-dynamic-content');
             const grandTotalBox = document.getElementById('grand-total-report-box');
 
@@ -2525,6 +2555,11 @@
             const activeLocShort = window.activeLocation ? window.activeLocation.split(' ')[0] : '';
             const isAlcoholCategory = (cat) => (cat === 'Alcolici' || cat === 'Bevande');
             let aggregatedItems = [];
+
+            if (unverifiedWarningBox) {
+                unverifiedWarningBox.style.display = 'none';
+                unverifiedWarningBox.innerHTML = '';
+            }
 
             if (periodType === 'stock') {
                 titleDisplay.innerText = `📊 Report Valore Giacenze DEV (${window.activeLocation || 'Tutte le sedi'})`;
@@ -2543,8 +2578,8 @@
                     }
                 });
             } else {
-                const label = periodType === 'month' ? `Mese: ${monthVal}` : 'Totale Storico DEV';
-                titleDisplay.innerText = `📋 Report Consumi DEV (${label} - ${window.activeLocation || 'Tutte le sedi'})`;
+                const label = periodType === 'month' ? `Mese: ${monthVal}` : 'Totale Storico Verificato DEV';
+                titleDisplay.innerText = `📋 Report Consumi Reali DEV (${label} - ${window.activeLocation || 'Tutte le sedi'})`;
 
                 let fullHistory = window.orderHistoryData;
                 try {
@@ -2552,7 +2587,7 @@
                     fullHistory = fullSnap.docs.map(d => d.data());
                 } catch(e) {}
 
-                const filteredHistory = fullHistory.filter(h => {
+                const periodHistory = fullHistory.filter(h => {
                     const matchLoc = !activeLocShort || (h.destination && h.destination.includes(activeLocShort));
                     if (!matchLoc) return false;
                     if (periodType === 'month') {
@@ -2570,10 +2605,29 @@
                     return true;
                 });
 
+                const verifiedHistory = periodHistory.filter(h => h.checked === true);
+                const unverifiedHistory = periodHistory.filter(h => h.checked !== true);
+
+                if (unverifiedHistory.length > 0 && unverifiedWarningBox) {
+                    const orderWord = unverifiedHistory.length === 1 ? 'ordine ancora <b>"Da Controllare"</b>' : `<b>${unverifiedHistory.length} ordini</b> ancora <b>"Da Controllare"</b>`;
+                    unverifiedWarningBox.innerHTML = `
+                        <div>⚠️ <b>Attenzione:</b> Nel periodo selezionato c'è ${orderWord} che è stato <b>escluso</b> dal calcolo del report.</div>
+                        <div style="margin-top:4px;">Conferma la consegna nello Storico per includere le quantità realmente ricevute.</div>
+                        <button onclick="navigateTo('storico')" style="margin-top:8px; background:#d97706; color:white; border:none; padding:6px 10px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;">📜 Vai allo Storico Ordini</button>
+                    `;
+                    unverifiedWarningBox.style.display = 'block';
+                }
+
                 let map = {};
-                filteredHistory.forEach(h => {
+                verifiedHistory.forEach(h => {
                     if (Array.isArray(h.items)) {
                         h.items.forEach(it => {
+                            const deliveredQty = (it.receivedQty !== undefined && it.receivedQty !== null)
+                                ? (parseFloat(it.receivedQty) || 0)
+                                : (parseFloat(it.qty) || 0);
+
+                            if (deliveredQty <= 0) return;
+
                             const invMatch = window.inventoryData.find(x => x.id === it.id || x.name.toLowerCase() === it.name.toLowerCase());
                             const cat = invMatch ? (invMatch.category || 'Altro') : 'Altro';
                             const price = invMatch ? (invMatch.price || 0) : 0;
@@ -2582,7 +2636,7 @@
                             if (!map[key]) {
                                 map[key] = { name: it.name, qty: 0, price, category: cat, supplierName: supName, unit: it.unit };
                             }
-                            map[key].qty += parseFloat(it.qty) || 0;
+                            map[key].qty += deliveredQty;
                         });
                     }
                 });
@@ -2594,8 +2648,8 @@
             }
 
             if (aggregatedItems.length === 0) {
-                dynamicContent.innerHTML = '<div style="background:white; padding:20px; text-align:center; border-radius:8px; color:#666; font-weight:bold;">Nessun dato registrato per il periodo selezionato.</div>';
-                grandTotalBox.innerHTML = `💰 COSTO TOTALE DEV: 0.00 SEK`;
+                dynamicContent.innerHTML = '<div style="background:white; padding:20px; text-align:center; border-radius:8px; color:#666; font-weight:bold;">Nessun ordine verificato con merce ricevuta per il periodo selezionato.</div>';
+                grandTotalBox.innerHTML = `💰 COSTO TOTALE REALE DEV: 0.00 SEK`;
                 resultsContainer.style.display = 'block';
                 return;
             }
@@ -2628,7 +2682,7 @@
                         <div style="margin-bottom:12px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;">
                             <div style="font-weight:bold; font-size:13px; color:#b45309; margin-bottom:6px;">${window.getCategoryEmoji(catName)} ${catName}</div>
                             <table class="report-table" style="width:100%; font-size:12px; background:white;">
-                                <thead><tr style="background:#f1f5f9;"><th>Prodotto</th><th style="text-align:center;">Qtà</th><th style="text-align:right;">Totale</th></tr></thead>
+                                <thead><tr style="background:#f1f5f9;"><th>Prodotto</th><th style="text-align:center;">Qtà Ricevuta</th><th style="text-align:right;">Totale</th></tr></thead>
                                 <tbody>${tableRows}</tbody>
                                 <tfoot><tr><td colspan="2" style="font-weight:bold; text-align:right;">Sottototale ${catName}:</td><td style="text-align:right; font-weight:bold; color:#b45309;">${catSubtotal.toFixed(2)} SEK</td></tr></tfoot>
                             </table>
@@ -2667,19 +2721,19 @@
                         <div style="background:white; padding:14px; border-radius:10px; margin-bottom:14px; border:1px solid #cbd5e1; border-left:5px solid ${supColor};">
                             <div style="font-weight:800; font-size:16px; color:${supColor}; margin-bottom:8px;">🚚 ${supName}</div>
                             <table class="report-table" style="width:100%; font-size:12px; background:white;">
-                                <thead><tr style="background:#f1f5f9;"><th>Prodotto</th><th style="text-align:center;">Qtà</th><th style="text-align:right;">Totale</th></tr></thead>
+                                <thead><tr style="background:#f1f5f9;"><th>Prodotto</th><th style="text-align:center;">Qtà Ricevuta</th><th style="text-align:right;">Totale</th></tr></thead>
                                 <tbody>${tableRows}</tbody>
                             </table>
                             <div style="text-align:right; font-size:13px; font-weight:800; color:${supColor}; background:#f8fafc; padding:8px 12px; border-radius:6px; border:1px solid #e2e8f0; margin-top:8px;">
-                                💰 Spesa Totale con ${supName}: ${supSubtotal.toFixed(2)} SEK
+                                💰 Spesa Reale con ${supName}: ${supSubtotal.toFixed(2)} SEK
                             </div>
                         </div>`;
                 });
             }
 
-            grandTotalBox.innerHTML = `💰 COSTO TOTALE DEV: <span style="font-size:18px;">${overallGrandTotal.toFixed(2)} SEK</span>`;
+            grandTotalBox.innerHTML = `💰 COSTO TOTALE REALE DEV: <span style="font-size:18px;">${overallGrandTotal.toFixed(2)} SEK</span>`;
             resultsContainer.style.display = 'block';
-            window.showAlert("📊 Report DEV generato!");
+            window.showAlert("📊 Report Consumi Reali DEV generato!");
         };
 
         // ====================================================================
