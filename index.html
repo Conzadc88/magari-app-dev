@@ -4,17 +4,16 @@
 <!--
 ====================================================================
 [MAGARI APP - DEVELOPMENT / TEST ENVIRONMENT]
-- VERSION: v4.3.7-DEV
+- VERSION: v4.3.8-DEV
 - FIREBASE PROJECT: magari-app-dev (ISOLATO DALLA PRODUZIONE)
 - FEATURES:
   1. Ottimizzazione Avvio (Lazy Render, Debounce Firestore, SheetJS On-Demand, Limit 40 Storico, Riprendi Sede Rapida)
   2. Blocco Ordini separato per Sede (Vasastan / Östermalm) + Badge Fornitore in Magazzino
   3. Riempi Sotto-Scorta Automatico in Ordini
-  4. Trasferimento Merce Atomico tra Sedi (Vasastan <-> Östermalm)
-  5. Tasto "Riordina" nello Storico Ordini
-  6. Pulsante "Copia Testo Ordine" nel Riepilogo
-  7. Campo "Note Operative" sui prodotti
-  8. Conversione Confezioni & Litri (Pezzi/Confezione + Litri/Pezzo) per Export Excel Alcohol & Beverages
+  4. Tasto "Riordina" nello Storico Ordini
+  5. Pulsante "Copia Testo Ordine" nel Riepilogo
+  6. Campo "Note Operative" sui prodotti
+  7. Conversione Confezioni & Litri (Pezzi/Confezione + Litri/Pezzo) con Export Excel Alcohol & Beverages a colonne auto-adattate
 ====================================================================
 -->
     <meta charset="UTF-8">
@@ -33,11 +32,11 @@
     <meta name="apple-mobile-web-app-title" content="Magari DEV">
     
     <!-- Icone Schermata Home & Favicon -->
-    <link rel="manifest" href="manifest.json?v=4.3.7-dev">
-    <link rel="apple-touch-icon" href="logo-square.png?v=4.3.7-dev">
-    <link rel="icon" type="image/png" href="logo-square.png?v=4.3.7-dev">
+    <link rel="manifest" href="manifest.json?v=4.3.8-dev">
+    <link rel="apple-touch-icon" href="logo-square.png?v=4.3.8-dev">
+    <link rel="icon" type="image/png" href="logo-square.png?v=4.3.8-dev">
 
-    <title>Magari v4.3.7 [DEV TEST]</title>
+    <title>Magari v4.3.8 [DEV TEST]</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -84,7 +83,6 @@
         .add-btn { background: linear-gradient(135deg, #b45309, #92400e); color: white; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; flex-shrink: 0; box-shadow: 0 2px 4px rgba(180,83,9,0.2); }
         .btn-excel { background: linear-gradient(135deg, #107c41, #0c5e31); color: white; border: none; padding: 11px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-shadow: 0 2px 6px rgba(16, 124, 65, 0.25); }
         .btn-autofill { background: linear-gradient(135deg, #0369a1, #075985); color: white; border: none; padding: 9px 12px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; width: 100%; box-shadow: 0 2px 5px rgba(3, 105, 161, 0.22); }
-        .btn-transfer { background: linear-gradient(135deg, #6d28d9, #5b21b6); color: white; border: none; padding: 11px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; width: 100%; box-shadow: 0 2px 5px rgba(109, 40, 217, 0.22); }
         .reset-btn { background-color: #fef2f2; color: var(--danger); border: 1px solid #fecaca; padding: 8px 12px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; width: 100%; }
 
         .star-toggle-btn { 
@@ -235,7 +233,7 @@
     <div class="page-lock-banner" id="location-guard-banner" style="display: flex; position: fixed; z-index: 3000; padding-top: 90px;">
         <div class="page-lock-box" style="max-width: 340px;">
             <div style="font-size: 32px; margin-bottom: 8px;">🧪</div>
-            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.3.7)</h3>
+            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.3.8)</h3>
             <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Ambiente di test isolato (<b>magari-app-dev</b>). Seleziona il locale per iniziare.</p>
             <div id="quick-resume-location-box" style="display:none; margin-bottom: 10px;">
                 <button id="btn-quick-resume-loc" class="btn-save" style="width:100%; padding: 12px; font-size: 14px; background: linear-gradient(135deg, #b45309, #78350f); border: 2px solid #fde68a;" onclick="resumeLastLocation()">⚡ Riprendi Ultima Sede</button>
@@ -255,7 +253,7 @@
             <div class="drawer-header" style="text-align: center;">
                 <img src="logo-header.png" alt="Magari Logo" style="max-width: 170px; height: auto; margin-bottom: 4px;" onerror="this.style.display='none'; document.getElementById('drawer-text-fallback').style.display='block';">
                 <div id="drawer-text-fallback" class="brand-title" style="display:none; font-size: 24px;">MAGARI</div>
-                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.3.7</div>
+                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.3.8</div>
             </div>
 
             <!-- USER ACCOUNT BANNER NELLO MENU -->
@@ -291,7 +289,7 @@
             <div class="header-brand-text">
                 <img src="logo-header.png" alt="Magari" style="height: 34px; width: auto;" onerror="this.style.display='none'; document.getElementById('header-text-fallback').style.display='block';">
                 <div id="header-text-fallback" class="brand-title" style="display:none;">MAGARI</div>
-                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.3.7</div>
+                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.3.8</div>
             </div>
             <div class="page-badge" id="page-title">Ordini DEV</div>
         </div>
@@ -359,10 +357,7 @@
                 <div style="display:flex; align-items:center; width: 100%;">
                     <input type="text" id="stock-operator-name" class="operator-input" placeholder="✍️ Operatore Autenticato" readonly style="background:#e2e8f0;">
                 </div>
-                <div style="display:flex; gap:8px; align-items:center; width: 100%;">
-                    <button class="btn-excel" style="flex:1;" onclick="promptExportExcelModal()">📊 Export Excel</button>
-                    <button class="btn-transfer" style="flex:1;" onclick="openTransferModal()">🔄 Trasferisci tra Sedi</button>
-                </div>
+                <button class="btn-excel" onclick="promptExportExcelModal()">📊 Export Excel</button>
                 <button class="reset-btn" onclick="executeResetStockGuard()">🔒 🔄 Azzera Giacenze Sede Attiva (DEV)</button>
                 <div style="display: flex; gap: 8px; width: 100%;">
                     <select id="filter-stock-category" class="filter-select" onchange="filterStockItems()">
@@ -488,7 +483,7 @@
         <!-- 7. FAQ & GUIDA RAPIDA -->
         <div id="view-faq" class="view-section">
             <div class="top-bar-container">
-                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.3.7)</div>
+                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.3.8)</div>
                 <div style="font-size:12px; color:var(--text-secondary);">Manuale operativo ed elenco funzionalità testate in DEV.</div>
             </div>
             <div class="content-list">
@@ -516,12 +511,6 @@
                         In <b>Ordini</b> premi <b>⚡ Riempi Sotto-Scorta Automatico</b> per impostare subito le quantità mancanti rispetto alla scorta minima, oppure usa <b>🔁 Riordina</b> nello <b>Storico</b> per ripetere un ordine precedente.
                     </div>
                 </div>
-                <div class="faq-item-box">
-                    <div class="faq-question">🔄 5. Trasferimento Merce tra Sedi</div>
-                    <div class="faq-answer">
-                        In <b>Scorte</b> usa <b>🔄 Trasferisci tra Sedi</b> per registrare spostamenti di merce tra Vasastan e Östermalm aggiornando entrambe le giacenze in un solo passaggio.
-                    </div>
-                </div>
             </div>
         </div>
 
@@ -545,7 +534,7 @@
                 <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
             </div>
             <div class="settings-card">
-                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.3.7)</h3>
+                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.3.8)</h3>
 
                 <!-- PUBBLICAZIONE AVVISO STAFF -->
                 <div style="background:#fefbf3; border:1px solid #f3e8d2; padding:12px; border-radius:10px; margin-top:8px;">
@@ -581,7 +570,7 @@
 
         <!-- FOOTER FIRMA DEVELOPER -->
         <footer style="background: linear-gradient(135deg, #78350f, #451a03); color:#fffbe8; text-align:center; padding:16px 14px; font-size:11px; border-top:1px solid #92400e; margin-top:auto; width:100%; position:relative; z-index:80;">
-            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.3.7-DEV</span></div>
+            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.3.8-DEV</span></div>
             <div style="margin-top:6px; font-size:11px; color:#ffffff;">
                 Sviluppato da <span style="color:#ffffff; font-weight:bold; background:rgba(0,0,0,0.25); padding:2px 6px; border-radius:4px;">Nicolas Cappiello</span>
             </div>
@@ -612,7 +601,7 @@
 
     <!-- MODALE AUTHENTICATION (ACCESSO RAPIDO 1-TAP) -->
     <div class="modal" id="auth-modal">
-        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.3.7</div>
+        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.3.8</div>
         <div style="display:flex; justify-content:center; gap:10px; margin-bottom:12px;">
             <button id="tab-btn-login" onclick="switchAuthTab('login')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #b45309; background:#b45309; color:white;">Login</button>
             <button id="tab-btn-register" onclick="switchAuthTab('register')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155;">Nuovo Account DEV</button>
@@ -657,38 +646,6 @@
         </div>
 
         <div class="modal-actions" style="margin-top:12px;"><button class="btn-cancel" onclick="closeAuthModal()" style="width:100%;">Annulla</button></div>
-    </div>
-
-    <!-- MODALE TRASFERIMENTO MERCE TRA SEDI -->
-    <div class="modal" id="transfer-stock-modal" style="max-width: 500px;">
-        <div class="modal-title">🔄 Trasferimento Merce tra Sedi (DEV)</div>
-        <div class="form-group">
-            <label style="font-weight:bold;">Direzione Trasferimento:</label>
-            <select id="transfer-direction" class="form-control" onchange="updateTransferStockPreview()">
-                <option value="vas_to_ost">📍 Vasastan ➡️ Östermalm</option>
-                <option value="ost_to_vas">📍 Östermalm ➡️ Vasastan</option>
-            </select>
-        </div>
-        <div class="form-group">
-            <label style="font-weight:bold;">Seleziona Prodotto:</label>
-            <select id="transfer-product-select" class="form-control" onchange="updateTransferStockPreview()"></select>
-        </div>
-        <div id="transfer-stock-preview" style="background:#fefbf3; border:1px solid #f3e8d2; padding:8px 12px; border-radius:8px; font-size:12px; color:#78350f; margin-bottom:12px;"></div>
-        <div class="form-group">
-            <label style="font-weight:bold;">Quantità da Trasferire:</label>
-            <input type="number" step="0.1" min="0.1" id="transfer-qty-input" class="form-control" placeholder="es. 2">
-        </div>
-        <div class="form-group">
-            <label>Note (Opzionale):</label>
-            <input type="text" id="transfer-note-input" class="form-control" placeholder="es. Emergenza servizio venerdì">
-        </div>
-        <div class="modal-actions">
-            <button class="btn-cancel" onclick="closeTransferModal()">Annulla</button>
-            <button class="btn-save" style="background:#6d28d9;" onclick="submitStockTransfer()">✅ Conferma Trasferimento</button>
-        </div>
-        <hr style="border:0; border-top:1px solid #e7dfd3; margin:14px 0;">
-        <div style="font-size:12px; font-weight:800; color:#78350f; margin-bottom:6px;">🕒 Ultimi Trasferimenti Registrati:</div>
-        <div id="recent-transfers-list" style="max-height:140px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:11px;"></div>
     </div>
 
     <div class="modal" id="verify-delivery-modal" style="max-width: 520px;">
@@ -1540,7 +1497,7 @@
         };
 
         // ====================================================================
-        // [SEZIONE 7: SCORTE & TRASFERIMENTO MERCE TRA SEDI]
+        // [SEZIONE 7: SCORTE (GIACENZE)]
         // ====================================================================
         window.updateStock = async function(id, d) { 
             if (!window.checkAuthGuard()) return;
@@ -1617,126 +1574,6 @@
                         </div>
                     </div>`;
             });
-        };
-
-        window.openTransferModal = async function() {
-            if (!window.checkAuthGuard()) return;
-            window.closeAll();
-
-            const dirSelect = document.getElementById('transfer-direction');
-            dirSelect.value = window.getLocationKey() === 'ostermalm' ? 'ost_to_vas' : 'vas_to_ost';
-
-            const prodSelect = document.getElementById('transfer-product-select');
-            prodSelect.innerHTML = '';
-            [...window.inventoryData].sort((a, b) => a.name.localeCompare(b.name)).forEach(item => {
-                const qVas = item.qty_vasastan ?? item.qty ?? 0;
-                const qOst = item.qty_ostermalm ?? 0;
-                const opt = document.createElement('option');
-                opt.value = item.id;
-                opt.innerText = `${item.name} (Vas: ${qVas} | Öst: ${qOst} ${item.unit})`;
-                prodSelect.appendChild(opt);
-            });
-
-            document.getElementById('transfer-qty-input').value = '';
-            document.getElementById('transfer-note-input').value = '';
-            window.updateTransferStockPreview();
-            document.getElementById('transfer-stock-modal').classList.add('active');
-            document.getElementById('overlay').classList.add('active');
-
-            const listEl = document.getElementById('recent-transfers-list');
-            listEl.innerHTML = '<div style="color:#666;">Caricamento storico trasferimenti...</div>';
-            try {
-                const snap = await getDocs(query(collection(db, "transfers"), orderBy("id", "desc"), limit(8)));
-                if (snap.empty) {
-                    listEl.innerHTML = '<div style="color:#666;">Nessun trasferimento registrato in DEV.</div>';
-                } else {
-                    listEl.innerHTML = '';
-                    snap.forEach(d => {
-                        const t = d.data();
-                        listEl.innerHTML += `<div style="background:#f8fafc; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
-                            <b>${t.itemName}</b>: ${t.qty} ${t.unit} (${t.fromLabel} ➡️ ${t.toLabel})<br>
-                            <span style="color:#64748b;">👤 ${t.operator} • 🕒 ${t.timestamp}${t.note ? ` • 📝 ${t.note}` : ''}</span>
-                        </div>`;
-                    });
-                }
-            } catch(e) {
-                listEl.innerHTML = '<div style="color:#666;">Nessun trasferimento registrato.</div>';
-            }
-        };
-
-        window.closeTransferModal = () => {
-            document.getElementById('transfer-stock-modal').classList.remove('active');
-            document.getElementById('overlay').classList.remove('active');
-        };
-
-        window.updateTransferStockPreview = function() {
-            const itemId = document.getElementById('transfer-product-select')?.value;
-            const dir = document.getElementById('transfer-direction')?.value;
-            const preview = document.getElementById('transfer-stock-preview');
-            if (!preview) return;
-            const item = window.inventoryData.find(x => String(x.id) === String(itemId));
-            if (!item) { preview.innerText = ''; return; }
-            const qVas = item.qty_vasastan ?? item.qty ?? 0;
-            const qOst = item.qty_ostermalm ?? 0;
-            const srcQty = dir === 'vas_to_ost' ? qVas : qOst;
-            preview.innerHTML = `Giacenze attuali: <b>Vasastan: ${qVas} ${item.unit}</b> | <b>Östermalm: ${qOst} ${item.unit}</b><br>Disponibile in partenza: <b>${srcQty} ${item.unit}</b>`;
-        };
-
-        window.submitStockTransfer = async function() {
-            if (!window.checkAuthGuard()) return;
-            const itemId = document.getElementById('transfer-product-select').value;
-            const dir = document.getElementById('transfer-direction').value;
-            const qty = parseFloat(document.getElementById('transfer-qty-input').value);
-            const note = document.getElementById('transfer-note-input').value.trim();
-
-            const item = window.inventoryData.find(x => String(x.id) === String(itemId));
-            if (!item) return window.showAlert("⚠️ Seleziona un prodotto valido.");
-            if (isNaN(qty) || qty <= 0) return window.showAlert("⚠️ Inserisci una quantità maggiore di zero.");
-
-            const qVas = item.qty_vasastan ?? item.qty ?? 0;
-            const qOst = item.qty_ostermalm ?? 0;
-            const opName = window.currentUserProfile.name;
-
-            let newVas = qVas, newOst = qOst, fromLabel = '', toLabel = '';
-            if (dir === 'vas_to_ost') {
-                if (qty > qVas && !confirm(`Vasastan ha solo ${qVas} ${item.unit} registrati. Procedere comunque?`)) return;
-                newVas = Math.max(0, qVas - qty);
-                newOst = qOst + qty;
-                fromLabel = 'Vasastan';
-                toLabel = 'Östermalm';
-            } else {
-                if (qty > qOst && !confirm(`Östermalm ha solo ${qOst} ${item.unit} registrati. Procedere comunque?`)) return;
-                newOst = Math.max(0, qOst - qty);
-                newVas = qVas + qty;
-                fromLabel = 'Östermalm';
-                toLabel = 'Vasastan';
-            }
-
-            const batch = writeBatch(db);
-            const updates = {
-                ...window.getStockUpdatesObj(newVas, opName, 'vasastan'),
-                ...window.getStockUpdatesObj(newOst, opName, 'ostermalm')
-            };
-            batch.update(doc(db, "inventory", String(item.id)), updates);
-
-            const transferId = Date.now();
-            const nowStr = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-            batch.set(doc(db, "transfers", String(transferId)), {
-                id: transferId,
-                itemId: item.id,
-                itemName: item.name,
-                unit: item.unit,
-                qty: qty,
-                fromLabel,
-                toLabel,
-                operator: opName,
-                note: note,
-                timestamp: nowStr
-            });
-
-            await batch.commit();
-            window.closeTransferModal();
-            window.showAlert(`🔄 Trasferiti ${qty} ${item.unit} di ${item.name} (${fromLabel} ➡️ ${toLabel})!`);
         };
 
         // ====================================================================
@@ -2497,6 +2334,24 @@
             const todayStr = new Date().toLocaleDateString('it-IT');
             const isAlcoholCategory = (cat) => (cat === 'Alcolici' || cat === 'Bevande');
 
+            const applyAutoFitCols = (ws, rows, minWidths, headerRowIdx = 3) => {
+                const colCount = minWidths.length;
+                const colWidths = minWidths.map(w => ({ wch: w }));
+                for (let r = headerRowIdx; r < rows.length; r++) {
+                    const row = rows[r];
+                    if (!Array.isArray(row)) continue;
+                    for (let c = 0; c < colCount; c++) {
+                        const cellVal = row[c] !== undefined && row[c] !== null ? String(row[c]) : '';
+                        const paddedLen = cellVal.length + 6;
+                        if (paddedLen > colWidths[c].wch) {
+                            colWidths[c].wch = paddedLen;
+                        }
+                    }
+                }
+                ws['!cols'] = colWidths;
+                ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } }];
+            };
+
             const buildStandardSheetData = (itemsList, titleHeader) => {
                 const rows = [
                     [`MAGARI DEV INVENTORY REPORT - ${titleHeader.toUpperCase()}`],
@@ -2517,7 +2372,7 @@
                 rows.push([""]);
                 rows.push([`TOTAL ${titleHeader.toUpperCase()}`, "", "", "", totalStockSum, parseFloat(totalValueSum.toFixed(2)), ""]);
                 const ws = window.XLSX.utils.aoa_to_sheet(rows);
-                ws['!cols'] = [{ wch: 30 }, { wch: 22 }, { wch: 24 }, { wch: 14 }, { wch: 12 }, { wch: 18 }, { wch: 12 }];
+                applyAutoFitCols(ws, rows, [34, 24, 26, 18, 16, 22, 16], 3);
                 return ws;
             };
 
@@ -2586,11 +2441,7 @@
                 ]);
 
                 const ws = window.XLSX.utils.aoa_to_sheet(rows);
-                ws['!cols'] = [
-                    { wch: 30 }, { wch: 16 }, { wch: 24 }, { wch: 13 },
-                    { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 20 },
-                    { wch: 17 }, { wch: 17 }, { wch: 18 }
-                ];
+                applyAutoFitCols(ws, rows, [38, 18, 26, 18, 16, 16, 17, 26, 23, 23, 24], 3);
                 return ws;
             };
 
