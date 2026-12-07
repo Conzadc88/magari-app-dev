@@ -983,9 +983,9 @@
         <div class="form-group"><label>Email</label><input type="email" id="supp-email" class="form-control"></div>
         <div class="modal-actions"><button class="btn-cancel" onclick="closeAddSupplierModal()">Annulla</button><button class="btn-save" style="background:#b45309;" onclick="saveSupplier()">Salva DEV</button></div>
     </div>
-    <script type="module">
+     <script type="module">
         // =========================================================================
-        // 1. INIZIALIZZAZIONE FIREBASE DEV - magari-app-dev
+        // 1. INIZIALIZZAZIONE FIREBASE DEV - magari-app-dev (v4.5.3-DEV)
         // =========================================================================
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(registrations => {
@@ -1094,12 +1094,12 @@
         window.suppliersData = [...window.defaultSuppliers];
 
         // =========================================================================
-        // 3. DATI DEFAULT: 16 RICETTE & 13 ATTIVITÀ HACCP
+        // 3. DATI DEFAULT: SOLO PREPARAZIONI BASE (14 SCHEDE) & 13 ATTIVITÀ HACCP
         // =========================================================================
         const DEFAULT_RECIPES = [
             {
-                id: "rec_01", title: "Salsa Pomodoro San Marzano", line: "LINEA FREDDA BASE",
-                yield: "5 kg", storage: "Frigo +2/+4°C • Max 3 giorni", allergens: "Nessuno",
+                id: "prep_01", title: "Salsa Pomodoro San Marzano Base", line: "LINEA FREDDA BASE",
+                yield: "5 kg (~55 pizze)", storage: "Frigo +2/+4°C • Max 3 giorni", allergens: "Nessuno",
                 haccpNote: "Etichettare con data preparazione, lotto pelati e scadenza +72h.",
                 ingredients: [
                     { name: "Pomodori Pelati San Marzano DOP", qty: 5000, unit: "g", note: "Schiacciare a mano o passaverdure a fori larghi" },
@@ -1115,8 +1115,8 @@
                 ]
             },
             {
-                id: "rec_02", title: "Crema di Zucca Arrosto", line: "LINEA CALDA BASE",
-                yield: "3 kg", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Nessuno",
+                id: "prep_02", title: "Crema di Zucca Arrosto Base", line: "LINEA CALDA BASE",
+                yield: "3 kg (~35 pizze)", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Nessuno",
                 haccpNote: "Abbattere a +3°C entro 90 min dalla cottura prima di chiudere.",
                 ingredients: [
                     { name: "Zucca Delica pulita", qty: 3000, unit: "g", note: "Cubetti da 3 cm" },
@@ -1134,8 +1134,8 @@
                 ]
             },
             {
-                id: "rec_03", title: "Crema di Patate & Rosmarino", line: "LINEA CALDA BASE",
-                yield: "2,5 kg", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Latticini",
+                id: "prep_03", title: "Crema di Patate & Rosmarino Base", line: "LINEA CALDA BASE",
+                yield: "2,5 kg (~30 pizze)", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Latticini",
                 haccpNote: "Abbattere a +3°C prima di stoccare in cella.",
                 ingredients: [
                     { name: "Patate a pasta gialla pelate", qty: 2000, unit: "g", note: "" },
@@ -1153,8 +1153,8 @@
                 ]
             },
             {
-                id: "rec_04", title: "Crema di Pistacchio Salata (Base Pizza)", line: "LINEA FREDDA BASE",
-                yield: "1,5 kg", storage: "Frigo +2/+4°C • Max 5 giorni", allergens: "Frutta a guscio (Pistacchio), Latticini",
+                id: "prep_04", title: "Crema di Pistacchio Salata Base", line: "LINEA FREDDA BASE",
+                yield: "1,5 kg (~25 pizze)", storage: "Frigo +2/+4°C • Max 5 giorni", allergens: "Frutta a guscio (Pistacchio), Latticini",
                 haccpNote: "Attenzione contaminazione crociata frutta a guscio.",
                 ingredients: [
                     { name: "Pasta pura di Pistacchio 100%", qty: 800, unit: "g", note: "" },
@@ -1170,8 +1170,8 @@
                 ]
             },
             {
-                id: "rec_05", title: "Crema di Parmigiano 24 Mesi", line: "LINEA CALDA BASE",
-                yield: "1,8 kg", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Latticini",
+                id: "prep_05", title: "Crema di Parmigiano 24 Mesi Base", line: "LINEA CALDA BASE",
+                yield: "1,8 kg (~25 pizze)", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Latticini",
                 haccpNote: "Non superare 82°C per evitare la separazione dei grassi.",
                 ingredients: [
                     { name: "Panna fresca 35%", qty: 1000, unit: "g", note: "" },
@@ -1187,8 +1187,8 @@
                 ]
             },
             {
-                id: "rec_06", title: "Pesto di Basilico Genovese", line: "LINEA FREDDA BASE",
-                yield: "1,2 kg", storage: "Frigo +2/+4°C coperto d'olio • Max 3 giorni", allergens: "Latticini, Frutta a guscio (Pinoli)",
+                id: "prep_06", title: "Pesto di Basilico Base", line: "LINEA FREDDA BASE",
+                yield: "1,2 kg (~24 pizze)", storage: "Frigo +2/+4°C coperto d'olio • Max 3 giorni", allergens: "Latticini, Frutta a guscio (Pinoli)",
                 haccpNote: "Raffreddare bicchiere mixer prima dell'uso per mantenere il verde brillante.",
                 ingredients: [
                     { name: "Foglie di basilico fresco asciutte", qty: 400, unit: "g", note: "" },
@@ -1207,8 +1207,8 @@
                 ]
             },
             {
-                id: "rec_07", title: "Cipolla Rossa Caramellata", line: "LINEA CALDA BASE",
-                yield: "2 kg", storage: "Abbattitore → Frigo +2/+4°C • Max 4 giorni", allergens: "Solfiti (Aceto balsamico)",
+                id: "prep_07", title: "Cipolla Rossa Caramellata Base", line: "LINEA CALDA BASE",
+                yield: "2 kg (~35 pizze)", storage: "Abbattitore → Frigo +2/+4°C • Max 4 giorni", allergens: "Solfiti (Aceto balsamico)",
                 haccpNote: "Abbattere a +3°C prima di chiudere il contenitore.",
                 ingredients: [
                     { name: "Cipolla rossa di Tropea affettata", qty: 2500, unit: "g", note: "Julienne 4 mm" },
@@ -1225,8 +1225,8 @@
                 ]
             },
             {
-                id: "rec_08", title: "Funghi Champignon & Cardoncelli Trifolati", line: "LINEA CALDA BASE",
-                yield: "2,2 kg", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Nessuno",
+                id: "prep_08", title: "Funghi Trifolati Base (Linea Calda)", line: "LINEA CALDA BASE",
+                yield: "2,2 kg (~30 pizze)", storage: "Abbattitore → Frigo +2/+4°C • Max 3 giorni", allergens: "Nessuno",
                 haccpNote: "Cuocere a fiamma viva per evitare rilascio eccessivo d'acqua.",
                 ingredients: [
                     { name: "Funghi misti puliti e affettati", qty: 3000, unit: "g", note: "Spessore 5 mm" },
@@ -1244,8 +1244,8 @@
                 ]
             },
             {
-                id: "rec_09", title: "Salsiccia Sbriciolata Precotta", line: "LINEA CALDA BASE",
-                yield: "2,5 kg", storage: "Abbattitore → Frigo +2/+4°C • Max 2 giorni", allergens: "Verificare etichetta budello/spezie",
+                id: "prep_09", title: "Salsiccia Sbriciolata Precotta Base", line: "LINEA CALDA BASE",
+                yield: "2,5 kg (~35 pizze)", storage: "Abbattitore → Frigo +2/+4°C • Max 2 giorni", allergens: "Verificare etichetta spezie",
                 haccpNote: "Temperatura al cuore ≥ +75°C, poi abbattimento rapido a +3°C.",
                 ingredients: [
                     { name: "Salsiccia fresca suina senza budello", qty: 3000, unit: "g", note: "Sgranata a mano" },
@@ -1260,8 +1260,8 @@
                 ]
             },
             {
-                id: "rec_10", title: "Melanzane Fritte a Funghetto / Filetti", line: "FRIGGITORIA",
-                yield: "2 kg", storage: "Frigo +2/+4°C su carta assorbente • Max 2 giorni", allergens: "Nessuno (Olio dedicato)",
+                id: "prep_10", title: "Melanzane Fritte Base (Linea Friggitoria)", line: "FRIGGITORIA",
+                yield: "2 kg (~28 pizze)", storage: "Frigo +2/+4°C su carta assorbente • Max 2 giorni", allergens: "Nessuno (Olio dedicato)",
                 haccpNote: "Controllare polarità olio friggitrice (TPM < 24%).",
                 ingredients: [
                     { name: "Melanzane nere tonde", qty: 3200, unit: "g", note: "Tagliate a listarelle/cubetti" },
@@ -1275,8 +1275,8 @@
                 ]
             },
             {
-                id: "rec_11", title: "Impasto Pizza Contemporanea (Biga 80%)", line: "LINEA IMPASTI",
-                yield: "10 kg impasto (~36 panetti da 275g)", storage: "Cella lievitazione +4°C • 24-48h", allergens: "Glutine (Frumento)",
+                id: "prep_11", title: "Impasto Pizza Contemporanea (Biga 80%)", line: "LINEA IMPASTI",
+                yield: "10 kg (~36 panetti da 275g)", storage: "Cella lievitazione +4°C • 24-48h", allergens: "Glutine (Frumento)",
                 haccpNote: "Temperatura chiusura impasto max 24-25°C.",
                 ingredients: [
                     { name: "Farina Tipo 0 W340-360 (per Biga)", qty: 4800, unit: "g", note: "80% del totale farina" },
@@ -1295,7 +1295,7 @@
                 ]
             },
             {
-                id: "rec_12", title: "Base Nuvola (Precottura Alta Idratazione)", line: "LINEA NUVOLA",
+                id: "prep_12", title: "Base Nuvola (Precottura Alta Idratazione)", line: "LINEA NUVOLA",
                 yield: "20 basi da 250g", storage: "Frigo +2/+4°C sigillate • Max 3 giorni", allergens: "Glutine (Frumento), Soia (se presente nel mix)",
                 haccpNote: "Raffreddare completamente su griglie forate prima di imbustare.",
                 ingredients: [
@@ -1313,8 +1313,8 @@
                 ]
             },
             {
-                id: "rec_13", title: "Taglio & Preparazione Fior di Latte / Bufala", line: "BANCO PIZZA",
-                yield: "5 kg", storage: "Banco frigo +2/+4°C • In giornata (Max 24h)", allergens: "Latticini",
+                id: "prep_13", title: "Taglio & Scolo Fior di Latte Base", line: "BANCO PIZZA",
+                yield: "5 kg (~50 pizze)", storage: "Banco frigo +2/+4°C • Max 24h", allergens: "Latticini",
                 haccpNote: "Scolare almeno 4 ore prima del servizio in vasca forata.",
                 ingredients: [
                     { name: "Fior di Latte filone / bocconcini", qty: 5000, unit: "g", note: "Taglio a julienne 6x6 mm" }
@@ -1326,9 +1326,9 @@
                 ]
             },
             {
-                id: "rec_14", title: "Olio EVO Aromatizzato al Peperoncino / Aglio", line: "BANCO PIZZA",
-                yield: "1 L", storage: "Dispensa fresca al buio • Max 15 giorni", allergens: "Nessuno",
-                haccpNote: "Usare solo peperoncino secco o infusione a caldo per sicurezza botulino.",
+                id: "prep_14", title: "Olio EVO Peperoncino Base (Linea Banco)", line: "BANCO PIZZA",
+                yield: "1 L (~80 pizze)", storage: "Dispensa fresca al buio • Max 15 giorni", allergens: "Nessuno",
+                haccpNote: "Usare solo peperoncino essiccato per sicurezza botulino.",
                 ingredients: [
                     { name: "Olio Extra Vergine d'Oliva", qty: 1000, unit: "ml", note: "" },
                     { name: "Peperoncino rosso essiccato intero/spezzato", qty: 35, unit: "g", note: "Solo prodotto essiccato" }
@@ -1337,44 +1337,6 @@
                     "Sanificare e asciugare perfettamente la bottiglia in vetro scuro.",
                     "Inserire il peperoncino essiccato e colmare con Olio EVO.",
                     "Etichettare con data preparazione e lasciare macerare 48 ore prima dell'uso."
-                ]
-            },
-            {
-                id: "rec_15", title: "Tiramisù Classico Magari (Teglia / Monoporzione)", line: "PASTICCERIA",
-                yield: "16 porzioni", storage: "Frigo +2/+4°C • Max 48 ore", allergens: "Uova, Latticini, Glutine",
-                haccpNote: "Utilizzare esclusivamente tuorli pastorizzati certificati.",
-                ingredients: [
-                    { name: "Mascarpone fresco", qty: 1000, unit: "g", note: "" },
-                    { name: "Tuorli d'uovo pastorizzati", qty: 220, unit: "g", note: "" },
-                    { name: "Zucchero semolato", qty: 200, unit: "g", note: "" },
-                    { name: "Panna fresca montata morbida", qty: 250, unit: "g", note: "" },
-                    { name: "Savoiardi", qty: 400, unit: "g", note: "" },
-                    { name: "Caffè espresso D'Abramo freddo", qty: 600, unit: "ml", note: "Non zuccherato" },
-                    { name: "Cacao amaro in polvere", qty: 40, unit: "g", note: "Spolverare al servizio" }
-                ],
-                steps: [
-                    "Montare tuorli pastorizzati e zucchero in planetaria fino a composto chiaro e spumoso.",
-                    "Incorporare il mascarpone a bassa velocità e poi la panna semi-montata con spatola.",
-                    "Inzuppare rapidamente i savoiardi nel caffè freddo e comporre due strati.",
-                    "Coprire con pellicola, etichettare e spolverare di cacao solo al momento del servizio."
-                ]
-            },
-            {
-                id: "rec_16", title: "Panna Cotta alla Vaniglia Bourbon", line: "PASTICCERIA",
-                yield: "15 stampini da 110g", storage: "Frigo +2/+4°C • Max 3 giorni", allergens: "Latticini",
-                haccpNote: "Raffreddare rapidamente e conservare coperta.",
-                ingredients: [
-                    { name: "Panna fresca 35%", qty: 1200, unit: "g", note: "" },
-                    { name: "Latte intero fresco", qty: 300, unit: "g", note: "" },
-                    { name: "Zucchero semolato", qty: 180, unit: "g", note: "" },
-                    { name: "Gelatina in fogli (200 Bloom)", qty: 18, unit: "g", note: "Ammollare in acqua fredda" },
-                    { name: "Bacche di Vaniglia Bourbon", qty: 2, unit: "pz", note: "Semi + bacca" }
-                ],
-                steps: [
-                    "Ammollare i fogli di gelatina in acqua fredda per 10 minuti.",
-                    "Portare a sfioro bollore panna, latte, zucchero e vaniglia.",
-                    "Togliere dal fuoco, sciogliere la gelatina ben strizzata e filtrare con colino fine.",
-                    "Porzionare negli stampini, abbattere a +3°C e conservare in frigo."
                 ]
             }
         ];
@@ -1410,6 +1372,21 @@
         function formatNumberClean(n) {
             if (isNaN(n)) return '0';
             return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100).replace('.', ',');
+        }
+
+        function getRecipeYieldText(r) {
+            if (!r) return '';
+            return String(r.yield || r.baseYield || r.resa || r.yieldText || '').trim();
+        }
+
+        function computeScaledYieldLabel(yieldStr, mult) {
+            if (!yieldStr) return `Lotto ×${formatNumberClean(mult)}`;
+            if (!mult || mult === 1) return yieldStr;
+            return yieldStr.replace(/(\d+(?:[.,]\d+)?)/g, (match) => {
+                const num = parseFloat(match.replace(',', '.'));
+                if (isNaN(num)) return match;
+                return formatNumberClean(num * mult);
+            });
         }
 
         window.getLocationKey = () => (window.activeLocation && window.activeLocation.includes('Östermalm')) ? 'ostermalm' : 'vasastan';
@@ -1616,7 +1593,7 @@
             window.closeAll();
 
             if (loginProtectedSections.includes(sec) && !isLoggedIn) {
-                window.showAlert("🔑 Effettua il Login per accedere alle Ricette & Preparazioni.");
+                window.showAlert("🔑 Effettua il Login per accedere alle Preparazioni Base.");
                 setTimeout(() => { window.openAuthModal(); }, 150);
                 return;
             }
@@ -1636,7 +1613,7 @@
                 ordini: 'Ordini DEV',
                 scorte: 'Scorte DEV',
                 haccp: 'Pulizie & HACCP',
-                ricette: 'Ricette & Prep.',
+                ricette: 'Preparazioni Base',
                 storico: 'Storico DEV',
                 magazzino: 'Magazzino DEV',
                 fornitori: 'Fornitori DEV',
@@ -1657,7 +1634,7 @@
         };
 
         // =========================================================================
-        // 7. AUTENTICAZIONE & SINCRONIZZAZIONE RICETTE DOPO IL LOGIN
+        // 7. AUTENTICAZIONE & SINCRONIZZAZIONE PREPARAZIONI BASE DOPO IL LOGIN
         // =========================================================================
         function startRecipesListenerIfAuthenticated() {
             if (!window.currentUserProfile) {
@@ -1680,10 +1657,23 @@
                     return;
                 }
                 window.recipesData = snap.docs
-                    .map(d => ({ id: d.id, ...d.data() }))
-                    .sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+                    .map(d => {
+                        const data = d.data();
+                        const title = String(data.title || data.name || '').trim();
+                        return {
+                            ...data,
+                            id: d.id,
+                            title,
+                            yield: getRecipeYieldText(data)
+                        };
+                    })
+                    .filter(r => r.title.length > 0)
+                    .sort((a, b) => a.title.localeCompare(b.title));
+
                 const badge = document.getElementById('recipes-badge-drawer');
                 if (badge) badge.innerText = String(window.recipesData.length);
+                const syncBtn = document.querySelector('#admin-recipes-toolbar button:last-child');
+                if (syncBtn) syncBtn.innerText = `🔄 Ripristina 14 Prep. Base`;
                 window.filterRecipeItems();
             });
         }
@@ -1765,7 +1755,6 @@
                 if (opBugInput) opBugInput.value = '👁 Nessun Operatore DEV';
             }
 
-            // Blocco sezione Ricette (visibile solo se loggati)
             const lockBannerRicette = document.getElementById('lock-banner-ricette');
             if (lockBannerRicette) lockBannerRicette.style.display = isLoggedIn ? 'none' : 'flex';
             const lockIconRicette = document.getElementById('lock-icon-ricette');
@@ -1773,15 +1762,13 @@
             const recipesBadge = document.getElementById('recipes-badge-drawer');
             if (recipesBadge) {
                 recipesBadge.style.display = isLoggedIn ? 'inline-block' : 'none';
-                recipesBadge.innerText = String(window.recipesData.length || 16);
+                recipesBadge.innerText = String(window.recipesData.length || 14);
             }
 
-            // Se si effettua logout mentre si è sulle ricette o su una pagina admin, riporta a Ordini
             if ((!isLoggedIn && window.activeSection === 'ricette') || (!isAdmin && ['magazzino', 'fornitori', 'sprechi', 'impostazioni'].includes(window.activeSection))) {
                 window.navigateTo('ordini');
             }
 
-            // Blocco sezioni Admin
             ['magazzino', 'fornitori', 'sprechi', 'impostazioni'].forEach(sec => {
                 const banner = document.getElementById(`lock-banner-${sec}`);
                 if (banner) banner.style.display = isAdmin ? 'none' : 'flex';
@@ -1789,7 +1776,6 @@
                 if (ic) ic.style.display = isAdmin ? 'none' : 'inline';
             });
 
-            // Controlli Admin su Ricette e HACCP
             const admRecBar = document.getElementById('admin-recipes-toolbar');
             if (admRecBar) admRecBar.style.display = isAdmin ? 'flex' : 'none';
             const btnHaccpAdd = document.getElementById('btn-admin-haccp-add-top');
@@ -2144,7 +2130,7 @@
             window.refreshAllViews();
         });
 
-        // Attività Pulizie & HACCP
+        // Attività Pulizie & HACCP (filtra via eventuali documenti vuoti/corrotti)
         onSnapshot(collection(db, "haccpTasks"), async (snap) => {
             if (snap.empty) {
                 const batch = writeBatch(db);
@@ -2152,9 +2138,28 @@
                 await batch.commit();
                 return;
             }
-            window.haccpTasksData = snap.docs
-                .map(d => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || (a.title || '').localeCompare(b.title || ''));
+            const validTasks = [];
+            snap.docs.forEach(d => {
+                const data = d.data();
+                const title = String(data.title || data.name || '').trim();
+                if (!title) {
+                    // Elimina in background eventuali documenti vuoti/corrotti se l'utente è loggato
+                    if (window.currentUserProfile) {
+                        deleteDoc(doc(db, "haccpTasks", d.id)).catch(() => {});
+                    }
+                    return;
+                }
+                validTasks.push({
+                    ...data,
+                    id: d.id,
+                    title,
+                    area: data.area || 'Forno & Banco',
+                    frequency: data.frequency || 'Giornaliera',
+                    order: data.order ?? 999
+                });
+            });
+
+            window.haccpTasksData = validTasks.sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.title.localeCompare(b.title));
             window.refreshAllViews();
         });
 
@@ -2201,7 +2206,7 @@
         };
 
         // =========================================================================
-        // 10. PULIZIE & HACCP (CRUD ADMIN, ORDINE PERSISTENTE, CHECK ESITO & NOTE)
+        // 10. PULIZIE & HACCP (CRUD ADMIN + ELIMINAZIONE DIRETTA, ORDINE, CHECK)
         // =========================================================================
         function getHaccpTaskStatus(task) {
             const loc = window.activeLocation || 'Vasastan';
@@ -2290,9 +2295,14 @@
                             ${t.instructions ? `<div class="item-subtext" style="margin-top:4px;">💡 ${escapeHtml(t.instructions)}</div>` : ''}
                             ${logsHtml || `<div class="item-subtext" style="margin-top:4px; color:#dc2626;">Nessuna registrazione per ${escapeHtml(window.activeLocation || 'questa sede')}</div>`}
                         </div>
-                        <div class="action-row-btn" style="justify-content:space-between;">
+                        <div class="action-row-btn" style="justify-content:space-between; flex-wrap:wrap;">
                             <button class="btn-save" style="padding:7px 12px; font-size:12px; background:#166534;" onclick="openHaccpCheckModal('${escapeHtml(t.id)}')">✍️ Registra Controllo</button>
-                            ${isAdmin ? `<button class="btn-action-edit" onclick="openHaccpTaskEditorModal('${escapeHtml(t.id)}')">✏️ Modifica</button>` : ''}
+                            ${isAdmin ? `
+                                <div style="display:flex; gap:6px;">
+                                    <button class="btn-action-edit" onclick="openHaccpTaskEditorModal('${escapeHtml(t.id)}')">✏️ Modifica</button>
+                                    <button class="btn-action-del" onclick="deleteHaccpTaskById('${escapeHtml(t.id)}')">🗑️</button>
+                                </div>
+                            ` : ''}
                         </div>
                     </div>
                 `;
@@ -2364,8 +2374,8 @@
             document.getElementById('hte-id').value = t ? t.id : '';
             document.getElementById('hte-modal-title').innerText = t ? '✏️ Modifica Voce HACCP' : '➕ Nuova Voce HACCP';
             document.getElementById('hte-title').value = t ? t.title : '';
-            document.getElementById('hte-area').value = t ? t.area : 'Forno & Banco';
-            document.getElementById('hte-freq').value = t ? t.frequency : 'Giornaliera';
+            document.getElementById('hte-area').value = t ? (t.area || 'Forno & Banco') : 'Forno & Banco';
+            document.getElementById('hte-freq').value = t ? (t.frequency || 'Giornaliera') : 'Giornaliera';
             document.getElementById('hte-instructions').value = t ? (t.instructions || '') : '';
             document.getElementById('hte-delete-btn').style.display = t ? 'inline-block' : 'none';
             window.openModalById('haccp-task-editor-modal');
@@ -2396,30 +2406,47 @@
             window.showAlert("✅ Voce HACCP salvata!");
         };
 
-        window.deleteHaccpTaskFromEditor = async function() {
+        window.deleteHaccpTaskById = async function(id) {
             if (!window.checkAdminGuard()) return;
-            const id = document.getElementById('hte-id').value;
-            if (!id || !confirm("Eliminare questa voce HACCP?")) return;
+            if (!id) return;
+            const target = window.haccpTasksData.find(x => x.id === id);
+            const label = target ? target.title : id;
+            if (!confirm(`Eliminare definitivamente "${label}"?`)) return;
             await deleteDoc(doc(db, "haccpTasks", id));
             window.closeHaccpTaskEditorModal();
             window.showAlert("🗑️ Voce HACCP eliminata.");
         };
 
+        window.deleteHaccpTaskFromEditor = async function() {
+            const id = document.getElementById('hte-id').value;
+            await window.deleteHaccpTaskById(id);
+        };
+
         window.seedDefaultHaccpTasks = async function() {
             if (!window.checkAdminGuard()) return;
+            if (!confirm("Ripristinare le 13 attività HACCP di default e rimuovere eventuali voci vuote?")) return;
+            const snap = await getDocs(collection(db, "haccpTasks"));
             const batch = writeBatch(db);
-            DEFAULT_HACCP_TASKS.forEach(t => batch.set(doc(db, "haccpTasks", t.id), t, { merge: true }));
+            snap.forEach(d => batch.delete(doc(db, "haccpTasks", d.id)));
+            DEFAULT_HACCP_TASKS.forEach(t => batch.set(doc(db, "haccpTasks", t.id), t));
             await batch.commit();
-            window.showAlert("✅ 13 attività HACCP di default caricate!");
+            window.showAlert("✅ 13 attività HACCP di default ripristinate!");
         };
 
         window.renderAdminHaccpManageList = function() {
             const box = document.getElementById('admin-haccp-tasks-manage-list');
             if (!box) return;
+            if (window.haccpTasksData.length === 0) {
+                box.innerHTML = `<div style="font-size:12px; color:#64748b; text-align:center; padding:8px;">Nessuna voce presente. Premi "Carica 13 Default" o "+ Nuova Voce".</div>`;
+                return;
+            }
             box.innerHTML = window.haccpTasksData.map((t, idx) => `
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 8px; border:1px solid #e2e8f0; border-radius:6px; font-size:12px;">
-                    <span style="min-width:0; flex:1;"><b>${idx + 1}.</b> ${escapeHtml(t.title)} <span style="color:#78350f;">(${escapeHtml(t.frequency)})</span></span>
-                    <button class="btn-action-edit" style="padding:3px 7px; font-size:11px;" onclick="openHaccpTaskEditorModal('${escapeHtml(t.id)}')">✏️</button>
+                    <span style="min-width:0; flex:1;"><b>${idx + 1}.</b> ${escapeHtml(t.title)} <span style="color:#78350f;">(${escapeHtml(t.frequency || 'Giornaliera')})</span></span>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                        <button class="btn-action-edit" style="padding:4px 8px; font-size:11px;" onclick="openHaccpTaskEditorModal('${escapeHtml(t.id)}')" title="Modifica">✏️</button>
+                        <button class="btn-action-del" style="padding:4px 8px; font-size:11px;" onclick="deleteHaccpTaskById('${escapeHtml(t.id)}')" title="Elimina">🗑️</button>
+                    </div>
                 </div>
             `).join('');
         };
@@ -2468,7 +2495,7 @@
         };
 
         // =========================================================================
-        // 11. RICETTE & PREPARAZIONI (PROTETTA DA LOGIN)
+        // 11. PREPARAZIONI BASE & RESA SCALATA (PROTETTA DA LOGIN)
         // =========================================================================
         window.filterRecipeItems = function() {
             const c = document.getElementById('recipes-list');
@@ -2491,25 +2518,28 @@
             });
 
             if (filtered.length === 0) {
-                c.innerHTML = `<div style="text-align:center; padding:28px; color:#78350f; font-size:13px;">Nessuna ricetta trovata.</div>`;
+                c.innerHTML = `<div style="text-align:center; padding:28px; color:#78350f; font-size:13px;">Nessuna preparazione base trovata.</div>`;
                 return;
             }
 
-            c.innerHTML = filtered.map(r => `
-                <div class="card-item" style="cursor:pointer;" onclick="openRecipeDetailModal('${escapeHtml(r.id)}')">
-                    <div class="item-name-box" style="border-left-color:#b45309;">
-                        <div class="item-name">
-                            <span>${escapeHtml(r.title)}</span>
-                            <span class="recipe-line-badge">${escapeHtml(r.line || 'LINEA')}</span>
-                        </div>
-                        <div class="item-subtext">⚖️ Resa base: <b>${escapeHtml(r.yield || '-')}</b> • ${(r.ingredients || []).length} ingredienti</div>
-                        <div style="margin-top:4px;">
-                            ${r.storage ? `<span class="recipe-pill haccp">❄️ ${escapeHtml(r.storage)}</span>` : ''}
-                            ${r.allergens ? `<span class="recipe-pill allergen">⚠️ ${escapeHtml(r.allergens)}</span>` : ''}
+            c.innerHTML = filtered.map(r => {
+                const yieldLabel = getRecipeYieldText(r);
+                return `
+                    <div class="card-item" style="cursor:pointer;" onclick="openRecipeDetailModal('${escapeHtml(r.id)}')">
+                        <div class="item-name-box" style="border-left-color:#b45309;">
+                            <div class="item-name">
+                                <span>${escapeHtml(r.title)}</span>
+                                <span class="recipe-line-badge">${escapeHtml(r.line || 'LINEA BASE')}</span>
+                            </div>
+                            <div class="item-subtext">⚖️ Resa base: <b>${escapeHtml(yieldLabel || 'Non specificata')}</b> • ${(r.ingredients || []).length} ingredienti</div>
+                            <div style="margin-top:4px;">
+                                ${r.storage ? `<span class="recipe-pill haccp">❄️ ${escapeHtml(r.storage)}</span>` : ''}
+                                ${r.allergens ? `<span class="recipe-pill allergen">⚠️ ${escapeHtml(r.allergens)}</span>` : ''}
+                            </div>
                         </div>
                     </div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         };
 
         window.openRecipeDetailModal = function(recipeId) {
@@ -2519,10 +2549,11 @@
 
             window.activeRecipeId = recipeId;
             window.activeRecipeMultiplier = 1;
+            const yieldLabel = getRecipeYieldText(r);
 
-            document.getElementById('rm-line-badge').innerText = r.line || 'LINEA';
+            document.getElementById('rm-line-badge').innerText = r.line || 'LINEA BASE';
             document.getElementById('rm-title').innerText = r.title;
-            document.getElementById('rm-sub-meta').innerText = `Resa base: ${r.yield || '-'} • Conservazione: ${r.storage || '-'}`;
+            document.getElementById('rm-sub-meta').innerText = `⚖️ Resa base: ${yieldLabel || 'Non specificata'} • Conservazione: ${r.storage || '-'}`;
             document.getElementById('rm-haccp-box').innerHTML = `<b>⚠️ Allergeni:</b> ${escapeHtml(r.allergens || 'Nessuno')}<br><b>🏷️ HACCP:</b> ${escapeHtml(r.haccpNote || 'Etichettare con data e lotto.')}`;
 
             const isMaster = window.currentUserProfile?.email?.toLowerCase() === "nicolas@magaripizza.com";
@@ -2553,7 +2584,11 @@
             const r = window.recipesData.find(x => x.id === window.activeRecipeId);
             if (!r) return;
             const m = window.activeRecipeMultiplier || 1;
-            document.getElementById('rm-yield-dynamic').innerText = `(Lotto ×${formatNumberClean(m)} • Base: ${r.yield || '-'})`;
+            const baseYield = getRecipeYieldText(r);
+            const scaledYield = computeScaledYieldLabel(baseYield, m);
+            document.getElementById('rm-yield-dynamic').innerText = m === 1
+                ? `(Resa: ${baseYield || 'Lotto ×1'})`
+                : `(Lotto ×${formatNumberClean(m)} → Resa: ${scaledYield})`;
 
             const tbody = document.getElementById('rm-ingredients-body');
             tbody.innerHTML = (r.ingredients || []).map(ing => {
@@ -2580,13 +2615,13 @@
             if (!window.checkAdminGuard()) return;
             const r = recipeId ? window.recipesData.find(x => x.id === recipeId) : null;
             document.getElementById('re-id').value = r ? r.id : '';
-            document.getElementById('re-editor-title').innerText = r ? '✏️ Modifica Scheda Tecnica' : '➕ Nuova Scheda Tecnica';
+            document.getElementById('re-editor-title').innerText = r ? '✏️ Modifica Preparazione Base' : '➕ Nuova Preparazione Base';
             document.getElementById('re-title').value = r ? r.title : '';
-            document.getElementById('re-line').value = r ? r.line : 'LINEA FREDDA BASE';
-            document.getElementById('re-yield').value = r ? r.yield : '';
-            document.getElementById('re-storage').value = r ? r.storage : '';
-            document.getElementById('re-allergens').value = r ? r.allergens : '';
-            document.getElementById('re-haccp-note').value = r ? r.haccpNote : '';
+            document.getElementById('re-line').value = r ? (r.line || 'LINEA FREDDA BASE') : 'LINEA FREDDA BASE';
+            document.getElementById('re-yield').value = r ? getRecipeYieldText(r) : '';
+            document.getElementById('re-storage').value = r ? (r.storage || '') : '';
+            document.getElementById('re-allergens').value = r ? (r.allergens || '') : '';
+            document.getElementById('re-haccp-note').value = r ? (r.haccpNote || '') : '';
             document.getElementById('re-ingredients-raw').value = r
                 ? (r.ingredients || []).map(i => `${i.name} | ${i.qty} | ${i.unit} | ${i.note || ''}`).join('\n')
                 : '';
@@ -2605,9 +2640,9 @@
 
         window.saveRecipeFromAdmin = async function() {
             if (!window.checkAdminGuard()) return;
-            const id = document.getElementById('re-id').value || ('rec_' + Date.now());
+            const id = document.getElementById('re-id').value || ('prep_' + Date.now());
             const title = document.getElementById('re-title').value.trim();
-            if (!title) return window.showAlert("⚠️ Inserisci il nome della preparazione.");
+            if (!title) return window.showAlert("⚠️ Inserisci il nome della preparazione base.");
 
             const ingRaw = document.getElementById('re-ingredients-raw').value.trim();
             const ingredients = ingRaw ? ingRaw.split('\n').map(line => {
@@ -2621,12 +2656,14 @@
             }) : [];
             const stepsRaw = document.getElementById('re-steps-raw').value.trim();
             const steps = stepsRaw ? stepsRaw.split('\n').map(s => s.trim()).filter(Boolean) : [];
+            const yieldVal = document.getElementById('re-yield').value.trim();
 
             await setDoc(doc(db, "recipes", id), {
                 id,
                 title,
                 line: document.getElementById('re-line').value,
-                yield: document.getElementById('re-yield').value.trim(),
+                yield: yieldVal,
+                baseYield: yieldVal,
                 storage: document.getElementById('re-storage').value.trim(),
                 allergens: document.getElementById('re-allergens').value.trim(),
                 haccpNote: document.getElementById('re-haccp-note').value.trim(),
@@ -2635,24 +2672,27 @@
                 updatedAt: new Date().toISOString()
             });
             window.closeRecipeEditorModal();
-            window.showAlert("✅ Scheda ricetta salvata!");
+            window.showAlert("✅ Preparazione base salvata!");
         };
 
         window.deleteRecipeFromAdmin = async function() {
             if (!window.checkAdminGuard()) return;
             const id = document.getElementById('re-id').value;
-            if (!id || !confirm("Eliminare definitivamente questa ricetta?")) return;
+            if (!id || !confirm("Eliminare definitivamente questa preparazione?")) return;
             await deleteDoc(doc(db, "recipes", id));
             window.closeRecipeEditorModal();
-            window.showAlert("🗑️ Ricetta eliminata.");
+            window.showAlert("🗑️ Preparazione eliminata.");
         };
 
         window.seedAllDefaultRecipes = async function() {
             if (!window.checkAdminGuard()) return;
+            if (!confirm("Rimuovere le vecchie ricette pizza/antipasti e ripristinare le 14 preparazioni base con rese?")) return;
+            const snap = await getDocs(collection(db, "recipes"));
             const batch = writeBatch(db);
-            DEFAULT_RECIPES.forEach(r => batch.set(doc(db, "recipes", r.id), r, { merge: true }));
+            snap.forEach(d => batch.delete(doc(db, "recipes", d.id)));
+            DEFAULT_RECIPES.forEach(r => batch.set(doc(db, "recipes", r.id), r));
             await batch.commit();
-            window.showAlert("✅ Le 16 ricette base sono state sincronizzate!");
+            window.showAlert("✅ Ripristinate le 14 Preparazioni Base (con rese)!");
         };
 
         // =========================================================================
