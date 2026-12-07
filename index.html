@@ -4,16 +4,15 @@
 <!--
 ====================================================================
 [MAGARI APP - DEVELOPMENT / TEST ENVIRONMENT]
-- VERSION: v4.3.8-DEV
+- VERSION: v4.4.0-DEV
 - FIREBASE PROJECT: magari-app-dev (ISOLATO DALLA PRODUZIONE)
 - FEATURES:
-  1. Ottimizzazione Avvio (Lazy Render, Debounce Firestore, SheetJS On-Demand, Limit 40 Storico, Riprendi Sede Rapida)
+  1. Ottimizzazione Avvio (Lazy Render, SheetJS On-Demand, Limit 40 Storico, Riprendi Sede Rapida)
   2. Blocco Ordini separato per Sede (Vasastan / Östermalm) + Badge Fornitore in Magazzino
-  3. Riempi Sotto-Scorta Automatico in Ordini
-  4. Tasto "Riordina" nello Storico Ordini
-  5. Pulsante "Copia Testo Ordine" nel Riepilogo
-  6. Campo "Note Operative" sui prodotti
-  7. Conversione Confezioni & Litri (Pezzi/Confezione + Litri/Pezzo) con Export Excel Alcohol & Beverages a colonne auto-adattate
+  3. Riempi Sotto-Scorta Automatico in Ordini + Tasto "Riordina" nello Storico
+  4. Pulsante "Copia Testo Ordine" nel Riepilogo + Campo "Note Operative" sui prodotti
+  5. Conversione Confezioni & Litri (Pezzi/Confezione + Litri/Pezzo) con Export Excel Alcohol & Beverages auto-adattato
+  6. [NEW v4.4.0] Checklist Pulizie & HACCP con Popup Obbligatorio, Rinvio Giustificato, Vista Dedicata e Log Admin
 ====================================================================
 -->
     <meta charset="UTF-8">
@@ -32,11 +31,11 @@
     <meta name="apple-mobile-web-app-title" content="Magari DEV">
     
     <!-- Icone Schermata Home & Favicon -->
-    <link rel="manifest" href="manifest.json?v=4.3.8-dev">
-    <link rel="apple-touch-icon" href="logo-square.png?v=4.3.8-dev">
-    <link rel="icon" type="image/png" href="logo-square.png?v=4.3.8-dev">
+    <link rel="manifest" href="manifest.json?v=4.4.0-dev">
+    <link rel="apple-touch-icon" href="logo-square.png?v=4.4.0-dev">
+    <link rel="icon" type="image/png" href="logo-square.png?v=4.4.0-dev">
 
-    <title>Magari v4.3.8 [DEV TEST]</title>
+    <title>Magari v4.4.0 [DEV TEST]</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -220,6 +219,117 @@
         .report-table tfoot td { font-weight: bold; background-color: #f1f5f9; color: var(--primary); }
 
         .badge-notification { background: var(--danger); color: white; border-radius: 12px; font-size: 11px; font-weight: 800; padding: 2px 8px; display: inline-block; }
+
+        /* STILI PULIZIE & HACCP OBBLIGATORIO */
+        .haccp-mandatory-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(5px);
+            z-index: 8500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+        .haccp-mandatory-backdrop.active { display: flex !important; }
+        .haccp-mandatory-box {
+            background: #ffffff;
+            width: 100%;
+            max-width: 440px;
+            max-height: 90vh;
+            border-radius: 16px;
+            border: 2px solid #dc2626;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.45);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .haccp-mandatory-header {
+            background: linear-gradient(135deg, #991b1b, #7f1d1d);
+            color: white;
+            padding: 14px 16px;
+        }
+        .haccp-mandatory-body {
+            padding: 12px 14px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #f8fafc;
+            flex: 1;
+        }
+        .haccp-mandatory-footer {
+            padding: 12px 14px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .haccp-mandatory-item {
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 10px 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .haccp-mandatory-item.state-done {
+            border-color: #16a34a;
+            background: #f0fdf4;
+        }
+        .haccp-mandatory-item.state-defer {
+            border-color: #d97706;
+            background: #fffbeb;
+        }
+        .haccp-choice-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .btn-haccp-yes, .btn-haccp-no {
+            flex: 1;
+            padding: 8px 6px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            border: 1px solid #cbd5e1;
+            background: #f1f5f9;
+            color: #334155;
+            transition: all 0.15s ease;
+        }
+        .btn-haccp-yes.selected {
+            background: #16a34a;
+            color: white;
+            border-color: #15803d;
+        }
+        .btn-haccp-no.selected {
+            background: #d97706;
+            color: white;
+            border-color: #b45309;
+        }
+        .haccp-method-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 6px;
+        }
+        .haccp-chip {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 8px;
+            border-radius: 12px;
+            border: 1px solid #93c5fd;
+            background: #eff6ff;
+            color: #1e40af;
+            cursor: pointer;
+        }
+        .haccp-chip.active {
+            background: #1d4ed8;
+            color: white;
+            border-color: #1e3a8a;
+        }
     </style>
 </head>
 <body>
@@ -229,11 +339,29 @@
     <!-- CONTENITORE NOTIFICHE REALTIME PERSISTENTI (IN ALTO AL CENTRO) -->
     <div id="realtime-user-toast-container" style="position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 99999; display: flex; flex-direction: column; gap: 8px; width: 92%; max-width: 410px;"></div>
 
+    <!-- POPUP OBBLIGATORIO PULIZIE & HACCP -->
+    <div id="haccp-mandatory-backdrop" class="haccp-mandatory-backdrop">
+        <div class="haccp-mandatory-box">
+            <div class="haccp-mandatory-header">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <span style="font-size:16px; font-weight:800;">🧼 Controllo Pulizie & HACCP</span>
+                    <span style="font-size:10px; font-weight:800; background:rgba(255,255,255,0.2); padding:3px 8px; border-radius:10px;">OBBLIGATORIO</span>
+                </div>
+                <div id="haccp-mandatory-subtitle" style="font-size:12px; opacity:0.95; margin-top:4px;">Verifica le attività in scadenza per questa sede.</div>
+            </div>
+            <div id="haccp-mandatory-list" class="haccp-mandatory-body"></div>
+            <div class="haccp-mandatory-footer">
+                <button class="btn-save" style="width:100%; padding:12px; font-size:14px; font-weight:800; background:linear-gradient(135deg, #166534, #14532d);" onclick="submitHaccpMandatoryResponses()">✅ Conferma & Salva Registro HACCP</button>
+                <button id="btn-haccp-admin-skip" class="btn-cancel" style="display:none; width:100%; padding:8px; font-size:12px;" onclick="skipHaccpMandatoryAsAdmin()">⭐ Salta Controllo (Solo Admin)</button>
+            </div>
+        </div>
+    </div>
+
     <!-- SELEZIONE SEDE GUARD -->
     <div class="page-lock-banner" id="location-guard-banner" style="display: flex; position: fixed; z-index: 3000; padding-top: 90px;">
         <div class="page-lock-box" style="max-width: 340px;">
             <div style="font-size: 32px; margin-bottom: 8px;">🧪</div>
-            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.3.8)</h3>
+            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.4.0)</h3>
             <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Ambiente di test isolato (<b>magari-app-dev</b>). Seleziona il locale per iniziare.</p>
             <div id="quick-resume-location-box" style="display:none; margin-bottom: 10px;">
                 <button id="btn-quick-resume-loc" class="btn-save" style="width:100%; padding: 12px; font-size: 14px; background: linear-gradient(135deg, #b45309, #78350f); border: 2px solid #fde68a;" onclick="resumeLastLocation()">⚡ Riprendi Ultima Sede</button>
@@ -253,7 +381,7 @@
             <div class="drawer-header" style="text-align: center;">
                 <img src="logo-header.png" alt="Magari Logo" style="max-width: 170px; height: auto; margin-bottom: 4px;" onerror="this.style.display='none'; document.getElementById('drawer-text-fallback').style.display='block';">
                 <div id="drawer-text-fallback" class="brand-title" style="display:none; font-size: 24px;">MAGARI</div>
-                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.3.8</div>
+                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.4.0</div>
             </div>
 
             <!-- USER ACCOUNT BANNER NELLO MENU -->
@@ -268,6 +396,10 @@
                     <span id="cart-badge-drawer" class="badge-notification" style="display:none; background:#b45309;">0</span>
                 </li>
                 <li onclick="navigateTo('scorte')">📦 Scorte (Giacenze)</li>
+                <li onclick="navigateTo('haccp')">
+                    <span>🧼 Pulizie & HACCP</span>
+                    <span id="haccp-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
+                </li>
                 <li onclick="navigateTo('storico')">
                     <span>📜 Storico Ordini</span>
                     <span id="history-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
@@ -289,7 +421,7 @@
             <div class="header-brand-text">
                 <img src="logo-header.png" alt="Magari" style="height: 34px; width: auto;" onerror="this.style.display='none'; document.getElementById('header-text-fallback').style.display='block';">
                 <div id="header-text-fallback" class="brand-title" style="display:none;">MAGARI</div>
-                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.3.8</div>
+                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.4.0</div>
             </div>
             <div class="page-badge" id="page-title">Ordini DEV</div>
         </div>
@@ -389,6 +521,33 @@
             <div class="content-list" id="stock-list"></div>
         </div>
 
+        <!-- 2B. PULIZIE & HACCP -->
+        <div id="view-haccp" class="view-section">
+            <div class="top-bar-container">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                    <div style="font-size:13px; font-weight:800; color:#92400e;">🧼 Checklist Pulizie & HACCP — <span id="haccp-view-location-label">Vasastan</span></div>
+                    <button class="add-btn" style="background:#991b1b; padding:6px 10px; font-size:11px;" onclick="openHaccpMandatoryModal(true)">🚨 Apri Scadute</button>
+                </div>
+                <div style="display:flex; gap:8px; width:100%;">
+                    <select id="filter-haccp-status" class="filter-select" onchange="renderHaccpView()">
+                        <option value="all">📋 Tutte le Attività</option>
+                        <option value="due">🚨 Solo Da Fare / Scadute</option>
+                        <option value="ok">✅ Solo In Regola</option>
+                    </select>
+                    <select id="filter-haccp-freq" class="filter-select" onchange="renderHaccpView()">
+                        <option value="all">⏱️ Tutte le Frequenze</option>
+                        <option value="daily">📅 Giornaliere (1 gg)</option>
+                        <option value="weekly">🗓️ Settimanali (2-7 gg)</option>
+                        <option value="deep">📆 Straordinarie (&gt;7 gg)</option>
+                    </select>
+                </div>
+                <div class="search-row">
+                    <input type="text" id="search-haccp-input" class="search-input" placeholder="Cerca attrezzatura o zona..." oninput="renderHaccpView()">
+                </div>
+            </div>
+            <div class="content-list" id="haccp-tasks-list"></div>
+        </div>
+
         <!-- 3. STORICO ORDINI -->
         <div id="view-storico" class="view-section">
             <div class="top-bar-container">
@@ -483,7 +642,7 @@
         <!-- 7. FAQ & GUIDA RAPIDA -->
         <div id="view-faq" class="view-section">
             <div class="top-bar-container">
-                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.3.8)</div>
+                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.4.0)</div>
                 <div style="font-size:12px; color:var(--text-secondary);">Manuale operativo ed elenco funzionalità testate in DEV.</div>
             </div>
             <div class="content-list">
@@ -494,21 +653,21 @@
                     </div>
                 </div>
                 <div class="faq-item-box">
-                    <div class="faq-question">📐 2. Conversione Confezioni & Litri (Excel Alcolici)</div>
+                    <div class="faq-question">🧼 2. Checklist Pulizie & HACCP Obbligatoria</div>
                     <div class="faq-answer">
-                        In <b>Magazzino</b> imposta <b>Pezzi / Conf.</b> (es. 24 per cartone Peroni) e <b>Litri / Pezzo</b> (es. 0.33 L per Peroni, 0.75 L per vino, 30 L per fusti). Lo staff continua a contare in Cartoni/Unità, mentre l'Export Excel calcola automaticamente bottiglie totali e litri totali.
+                        Al login o al cambio sede, l'app controlla le pulizie scadute per il locale selezionato. Ogni voce può essere firmata (<b>✅ Fatto</b> indicando prodotto/metodo) oppure rimandata (<b>❌ Non fatto</b>) inserendo una giustificazione obbligatoria visibile agli Admin.
                     </div>
                 </div>
                 <div class="faq-item-box">
-                    <div class="faq-question">⛔ 3. Blocco Ordini separato per Sede</div>
+                    <div class="faq-question">📐 3. Conversione Confezioni & Litri (Excel Alcolici)</div>
+                    <div class="faq-answer">
+                        In <b>Magazzino</b> imposta <b>Pezzi / Conf.</b> e <b>Litri / Pezzo</b>. Lo staff continua a contare in Cartoni/Unità, mentre l'Export Excel calcola automaticamente bottiglie totali e litri totali.
+                    </div>
+                </div>
+                <div class="faq-item-box">
+                    <div class="faq-question">⛔ 4. Blocco Ordini separato per Sede</div>
                     <div class="faq-answer">
                         In <b>Magazzino</b> puoi bloccare o sbloccare un articolo separatamente per <b>Vasastan</b> o <b>Östermalm</b>. Nel locale bloccato l'articolo mostra <b>⛔ NON ORDINABILE</b>.
-                    </div>
-                </div>
-                <div class="faq-item-box">
-                    <div class="faq-question">⚡ 4. Riempi Sotto-Scorta & Riordina</div>
-                    <div class="faq-answer">
-                        In <b>Ordini</b> premi <b>⚡ Riempi Sotto-Scorta Automatico</b> per impostare subito le quantità mancanti rispetto alla scorta minima, oppure usa <b>🔁 Riordina</b> nello <b>Storico</b> per ripetere un ordine precedente.
                     </div>
                 </div>
             </div>
@@ -534,13 +693,31 @@
                 <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
             </div>
             <div class="settings-card">
-                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.3.8)</h3>
+                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.4.0)</h3>
 
                 <!-- PUBBLICAZIONE AVVISO STAFF -->
                 <div style="background:#fefbf3; border:1px solid #f3e8d2; padding:12px; border-radius:10px; margin-top:8px;">
                     <h4 style="font-size:14px; color:#92400e; margin-bottom:6px;">📢 Pubblica Banner Avviso Staff DEV</h4>
                     <textarea id="notice-input-field" class="form-control" rows="2" placeholder="Scrivi un avviso di test..."></textarea>
                     <button onclick="publishStaffNotice()" class="btn-save" style="width:100%; margin-top:8px; background:#b45309;">Pubblica Avviso DEV</button>
+                </div>
+
+                <!-- 🧼 PANNELLO ADMIN PULIZIE & HACCP -->
+                <div style="background:#fff5f5; padding:12px; border-radius:10px; border:1px solid #fecaca; margin-top:8px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+                        <h4 style="font-size:14px; color:#991b1b;">🧼 Gestione Pulizie & HACCP (DEV)</h4>
+                        <div style="display:flex; gap:6px;">
+                            <button onclick="openHaccpTaskModal()" class="add-btn" style="padding:4px 8px; font-size:11px; background:#991b1b;">+ Nuova Voce</button>
+                            <button onclick="seedDefaultHaccpTasks()" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">🔄 Carica Default</button>
+                        </div>
+                    </div>
+                    <div id="admin-haccp-tasks-container" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; background:white; padding:8px; border-radius:6px; border:1px solid #fecaca;">
+                        <div style="font-size:12px; color:#666; text-align:center;">Caricamento voci HACCP...</div>
+                    </div>
+                    <div style="font-size:12px; font-weight:800; color:#7f1d1d; margin-top:10px; margin-bottom:4px;">📋 Registro Firme & Rinvii Giustificati (Ultimi 30):</div>
+                    <div id="admin-haccp-logs-container" style="display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; background:white; padding:8px; border-radius:6px; border:1px solid #fecaca;">
+                        <div style="font-size:12px; color:#666; text-align:center;">Nessun log registrato.</div>
+                    </div>
                 </div>
 
                 <!-- 👥 PANNELLO GESTIONE STAFF -->
@@ -570,7 +747,7 @@
 
         <!-- FOOTER FIRMA DEVELOPER -->
         <footer style="background: linear-gradient(135deg, #78350f, #451a03); color:#fffbe8; text-align:center; padding:16px 14px; font-size:11px; border-top:1px solid #92400e; margin-top:auto; width:100%; position:relative; z-index:80;">
-            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.3.8-DEV</span></div>
+            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.4.0-DEV</span></div>
             <div style="margin-top:6px; font-size:11px; color:#ffffff;">
                 Sviluppato da <span style="color:#ffffff; font-weight:bold; background:rgba(0,0,0,0.25); padding:2px 6px; border-radius:4px;">Nicolas Cappiello</span>
             </div>
@@ -579,6 +756,65 @@
     </div>
 
     <!-- MODALI UTILITY -->
+    <!-- MODALE FIRMA SINGOLA VOCE HACCP -->
+    <div class="modal" id="haccp-single-sign-modal">
+        <div class="modal-title" id="haccp-single-title">🧼 Firma Pulizia HACCP</div>
+        <input type="hidden" id="haccp-single-task-id">
+        <div id="haccp-single-history-info" style="font-size:12px; color:#475569; background:#f8fafc; padding:8px; border-radius:6px; border:1px solid #e2e8f0; margin-bottom:10px;"></div>
+        <div class="form-group">
+            <label>Esito Controllo</label>
+            <select id="haccp-single-action" class="form-control" onchange="toggleHaccpSingleFields()">
+                <option value="done">✅ Eseguito ora (Firma & Azzera Timer)</option>
+                <option value="defer">❌ Non eseguito / Rimanda (Con Giustificazione)</option>
+            </select>
+        </div>
+        <div id="haccp-single-done-group" class="form-group">
+            <label>Come hai pulito? (Scegli o scrivi)</label>
+            <div id="haccp-single-chips" class="haccp-method-chips" style="margin-bottom:6px;"></div>
+            <input type="text" id="haccp-single-method-input" class="form-control" placeholder="es. Detergente + Sanificante">
+        </div>
+        <div id="haccp-single-defer-group" class="form-group" style="display:none;">
+            <label>Giustificazione del rinvio (Obbligatoria)</label>
+            <input type="text" id="haccp-single-reason-input" class="form-control" placeholder="es. Attrezzatura in uso / manca prodotto...">
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeHaccpSingleModal()">Annulla</button>
+            <button class="btn-save" style="background:#166534;" onclick="submitHaccpSingleAction()">Salva Registro</button>
+        </div>
+    </div>
+
+    <!-- MODALE ADMIN CREA/MODIFICA VOCE HACCP -->
+    <div class="modal" id="haccp-task-modal">
+        <div class="modal-title" id="haccp-task-modal-title">🧼 Attività Pulizia HACCP</div>
+        <input type="hidden" id="edit-haccp-task-id">
+        <div class="form-group">
+            <label>Nome Attrezzatura / Zona</label>
+            <input type="text" id="haccp-field-name" class="form-control" placeholder="es. Friggitrice (Cambio olio e lavaggio)">
+        </div>
+        <div style="display:flex; gap:8px;">
+            <div class="form-group" style="flex:1;">
+                <label>Frequenza (in Giorni)</label>
+                <input type="number" id="haccp-field-freq" class="form-control" min="1" value="7">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>Sede Applicabile</label>
+                <select id="haccp-field-scope" class="form-control">
+                    <option value="both">📍 Entrambe le Sedi</option>
+                    <option value="vasastan">📍 Solo Vasastan</option>
+                    <option value="ostermalm">📍 Solo Östermalm</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Metodi Rapidi Suggeriti (separati da virgola)</label>
+            <input type="text" id="haccp-field-methods" class="form-control" value="Detergente + Sanificante, Sgrassatore + Risciacquo">
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeHaccpTaskModal()">Annulla</button>
+            <button class="btn-save" style="background:#991b1b;" onclick="saveHaccpTaskFromAdmin()">Salva Voce HACCP</button>
+        </div>
+    </div>
+
     <div class="modal" id="user-edit-modal">
         <div class="modal-title" id="user-modal-title">👤 Operatore DEV</div>
         <input type="hidden" id="edit-user-uid">
@@ -601,7 +837,7 @@
 
     <!-- MODALE AUTHENTICATION (ACCESSO RAPIDO 1-TAP) -->
     <div class="modal" id="auth-modal">
-        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.3.8</div>
+        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.4.0</div>
         <div style="display:flex; justify-content:center; gap:10px; margin-bottom:12px;">
             <button id="tab-btn-login" onclick="switchAuthTab('login')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #b45309; background:#b45309; color:white;">Login</button>
             <button id="tab-btn-register" onclick="switchAuthTab('register')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155;">Nuovo Account DEV</button>
@@ -718,7 +954,6 @@
         <div class="form-group"><label>Email</label><input type="email" id="supp-email" class="form-control"></div>
         <div class="modal-actions"><button class="btn-cancel" onclick="closeAddSupplierModal()">Annulla</button><button class="btn-save" style="background:#b45309;" onclick="saveSupplier()">Salva DEV</button></div>
     </div>
-
     <script type="module">
         // ====================================================================
         // [SEZIONE 1: INIZIALIZZAZIONE FIREBASE DEV - magari-app-dev]
@@ -843,7 +1078,7 @@
         };
 
         // ====================================================================
-        // [SEZIONE 3: DATI BASE, HELPER SEDI & STATO]
+        // [SEZIONE 3: DATI BASE, DEFAULT HACCP, HELPER SEDI & STATO]
         // ====================================================================
         window.supplierColorPalette = [
             { name: "Rosso Pomodoro", hex: "#dc2626", textColor: "#ffffff" },
@@ -874,10 +1109,31 @@
             { id: 1700000011, name: "Ekerö Brygghus AB", phone: "0768837808", email: "kerryn@ekerobrygghus.se", color: "#65a30d", orderIndex: 11 }
         ];
 
+        window.defaultHaccpTasks = [
+            { id: 1800000001, name: "Banchi di lavoro & Taglieri", frequencyDays: 1, locationScope: "both", methods: "Detergente + Sanificante, Acqua calda + Disinfettante" },
+            { id: 1800000002, name: "Affettatrice", frequencyDays: 1, locationScope: "both", methods: "Smontaggio lame + Sgrassatore + Sanificante" },
+            { id: 1800000003, name: "Lavandini & Rubinetteria", frequencyDays: 1, locationScope: "both", methods: "Detergente + Sanificante, Anticalcare" },
+            { id: 1800000004, name: "Piani cottura, Piastre & Induzione", frequencyDays: 1, locationScope: "both", methods: "Sgrassatore + Risciacquo, Raschietto + Detergente" },
+            { id: 1800000005, name: "Pavimenti cucina & Sala", frequencyDays: 1, locationScope: "both", methods: "Lavaggio con detergente sgrassante" },
+            { id: 1800000006, name: "Forno pizza (Spazzolatura & Cappa)", frequencyDays: 1, locationScope: "both", methods: "Spazzola ottone + Aspirazione cenere" },
+            { id: 1800000007, name: "Friggitrice (Cambio olio & Lavaggio vasca)", frequencyDays: 3, locationScope: "both", methods: "Filtraggio + Sgrassatore forte + Risciacquo" },
+            { id: 1800000008, name: "Forno elettrico della cucina (Interno & Vetro)", frequencyDays: 7, locationScope: "both", methods: "Sgrassatore forno + Panno umido" },
+            { id: 1800000009, name: "Frigoriferi & Guarnizioni", frequencyDays: 7, locationScope: "both", methods: "Detergente neutro + Sanificante" },
+            { id: 1800000010, name: "Shelf / Mensole cucina & magazzino", frequencyDays: 7, locationScope: "both", methods: "Spolveratura + Detergente + Sanificante" },
+            { id: 1800000011, name: "Cappe aspiranti & Filtri grasso", frequencyDays: 14, locationScope: "both", methods: "Sgrassatore + Lavastoviglie ad alta temperatura" },
+            { id: 1800000012, name: "Impastatrice & Cassetti impasto", frequencyDays: 7, locationScope: "both", methods: "Detergente alimentare + Sanificante" },
+            { id: 1800000013, name: "Congelatori & Sbrinamento", frequencyDays: 30, locationScope: "both", methods: "Sbrinamento completo + Sanificazione" }
+        ];
+
         window.suppliersData = [...window.defaultSuppliers];
         window.inventoryData = [];
         window.orderHistoryData = [];
         window.bugReportsData = [];
+        window.haccpTasksData = [];
+        window.haccpLogsData = [];
+        window.haccpAutoSeedAttempted = false;
+        window.haccpMandatoryDrafts = {};
+        window.haccpPopupDismissedForSession = { vasastan: false, ostermalm: false };
 
         window.getLocationKey = () => (window.activeLocation && window.activeLocation.includes('Östermalm')) ? 'ostermalm' : 'vasastan';
         window.getQty = (i) => window.getLocationKey() === 'ostermalm' ? (i.qty_ostermalm ?? 0) : (i.qty_vasastan ?? i.qty ?? 0);
@@ -935,6 +1191,7 @@
             
             if (typeof window.listenToStaffNotice === 'function') window.listenToStaffNotice();
             window.refreshAllViews();
+            setTimeout(() => { window.checkAndTriggerHaccpMandatoryPopup(false); }, 350);
         };
 
         window.promptChangeLocation = () => {
@@ -965,10 +1222,14 @@
             try {
                 if (sec === 'ordini') filterOrderItems();
                 else if (sec === 'scorte') filterStockItems();
+                else if (sec === 'haccp') renderHaccpView();
                 else if (sec === 'storico') filterHistoryItems();
                 else if (sec === 'magazzino') filterItems();
                 else if (sec === 'fornitori') filterSuppliers();
-                else if (sec === 'impostazioni') updateBugBadgesAndAdminList();
+                else if (sec === 'impostazioni') {
+                    updateBugBadgesAndAdminList();
+                    renderAdminHaccpSection();
+                }
             } catch(e) {}
         };
 
@@ -989,7 +1250,7 @@
             const targetSec = document.getElementById(`view-${sec}`);
             if (targetSec) targetSec.classList.add('active');
             
-            const titles = { 'ordini': 'Ordini DEV', 'scorte': 'Scorte DEV', 'storico': 'Storico DEV', 'magazzino': 'Magazzino DEV', 'fornitori': 'Fornitori DEV', 'sprechi': 'Report Consumi DEV', 'faq': 'Guida DEV', 'bugreport': 'Segnala Bug DEV', 'impostazioni': 'Impostazioni DEV' };
+            const titles = { 'ordini': 'Ordini DEV', 'scorte': 'Scorte DEV', 'haccp': 'Pulizie HACCP', 'storico': 'Storico DEV', 'magazzino': 'Magazzino DEV', 'fornitori': 'Fornitori DEV', 'sprechi': 'Report Consumi DEV', 'faq': 'Guida DEV', 'bugreport': 'Segnala Bug DEV', 'impostazioni': 'Impostazioni DEV' };
             const pageTitle = document.getElementById('page-title');
             if (pageTitle) pageTitle.innerText = titles[sec] || 'Magari DEV';
             
@@ -1036,6 +1297,9 @@
             window.updateAuthUIState();
             window.listenToPersistentUserNotifications();
             window.refreshAllViews();
+            if (user && window.activeLocation) {
+                setTimeout(() => { window.checkAndTriggerHaccpMandatoryPopup(false); }, 350);
+            }
         });
 
         window.activeNotificationsUnsubscribe = null;
@@ -1383,6 +1647,7 @@
                 try {
                     updateCartBadge();
                     updateHistoryBadge();
+                    updateHaccpBadge();
                     const settingsBadge = document.getElementById('bug-badge-settings');
                     if (settingsBadge) {
                         const isRes = (b) => (b.resolved === true || b.resolved === "true" || b.status === "resolved");
@@ -1425,6 +1690,43 @@
             window.refreshAllViews();
         });
 
+        // SNAPSHOT PULIZIE & HACCP (Con auto-inizializzazione sicura delle 13 voci default se vuoto)
+        onSnapshot(collection(db, "haccpTasks"), async (snapshot) => {
+            if (snapshot.empty && !window.haccpAutoSeedAttempted && auth.currentUser) {
+                window.haccpAutoSeedAttempted = true;
+                try {
+                    const batch = writeBatch(db);
+                    window.defaultHaccpTasks.forEach(t => {
+                        batch.set(doc(db, "haccpTasks", String(t.id)), {
+                            ...t,
+                            lastDoneIso_vasastan: "", lastDoneDisplay_vasastan: "", lastDoneBy_vasastan: "", lastMethod_vasastan: "",
+                            lastDeferIso_vasastan: "", lastDeferReason_vasastan: "", lastDeferBy_vasastan: "",
+                            lastDoneIso_ostermalm: "", lastDoneDisplay_ostermalm: "", lastDoneBy_ostermalm: "", lastMethod_ostermalm: "",
+                            lastDeferIso_ostermalm: "", lastDeferReason_ostermalm: "", lastDeferBy_ostermalm: ""
+                        }, { merge: true });
+                    });
+                    await batch.commit();
+                    return;
+                } catch(e) { console.log("HACCP seed skipped:", e); }
+            }
+            window.haccpTasksData = snapshot.docs.map(d => d.data()).sort((a, b) => (a.id || 0) - (b.id || 0));
+            window.refreshAllViews();
+            if (window.activeLocation && window.currentUserProfile) {
+                window.checkAndTriggerHaccpMandatoryPopup(false);
+            }
+        });
+
+        const haccpLogsQuery = query(collection(db, "haccpLogs"), orderBy("id", "desc"), limit(30));
+        onSnapshot(haccpLogsQuery, (snapshot) => {
+            window.haccpLogsData = snapshot.docs.map(d => d.data()).sort((a, b) => b.id - a.id);
+            if (window.activeSection === 'impostazioni') renderAdminHaccpSection();
+        }, () => {
+            onSnapshot(collection(db, "haccpLogs"), (snapshot) => {
+                window.haccpLogsData = snapshot.docs.map(d => d.data()).sort((a, b) => b.id - a.id).slice(0, 30);
+                if (window.activeSection === 'impostazioni') renderAdminHaccpSection();
+            });
+        });
+
         window.populateAllSupplierFilters = function() {
             ['filter-order-supplier', 'filter-inventory-supplier', 'filter-stock-supplier', 'new-supplier-select'].forEach(id => {
                 const sel = document.getElementById(id); if (!sel) return;
@@ -1446,6 +1748,586 @@
             const uncheckedCount = Array.isArray(window.orderHistoryData) ? window.orderHistoryData.filter(h => !h.checked && (h.destination && h.destination.includes(activeLocShort))).length : 0;
             const badge = document.getElementById('history-badge-drawer');
             if (badge) { badge.innerText = uncheckedCount; badge.style.display = uncheckedCount > 0 ? 'inline-block' : 'none'; }
+        };
+
+        // ====================================================================
+        // [SEZIONE 6B: MOTORE PULIZIE & HACCP (POPUP, VISTA & ADMIN)]
+        // ====================================================================
+        window.isHaccpTaskApplicableToLoc = function(task, locKey = window.getLocationKey()) {
+            const scope = task.locationScope || 'both';
+            if (scope === 'both') return true;
+            return scope === locKey;
+        };
+
+        window.getHaccpTaskStatusForLoc = function(task, locKey = window.getLocationKey()) {
+            const freq = Math.max(1, parseInt(task.frequencyDays, 10) || 1);
+            const lastDoneIso = task[`lastDoneIso_${locKey}`] || '';
+            const lastDoneDisplay = task[`lastDoneDisplay_${locKey}`] || '';
+            const lastDoneBy = task[`lastDoneBy_${locKey}`] || '';
+            const lastMethod = task[`lastMethod_${locKey}`] || '';
+            const lastDeferIso = task[`lastDeferIso_${locKey}`] || '';
+            const lastDeferReason = task[`lastDeferReason_${locKey}`] || '';
+            const lastDeferBy = task[`lastDeferBy_${locKey}`] || '';
+
+            let isDue = false;
+            let daysElapsed = null;
+            let daysRemaining = 0;
+
+            if (!lastDoneIso) {
+                isDue = true;
+            } else {
+                const lastDate = new Date(lastDoneIso);
+                const nowDate = new Date();
+                const lastMidnight = new Date(lastDate.getFullYear(), lastDate.getMonth(), lastDate.getDate());
+                const todayMidnight = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+                daysElapsed = Math.max(0, Math.floor((todayMidnight - lastMidnight) / (1000 * 60 * 60 * 24)));
+                isDue = daysElapsed >= freq;
+                daysRemaining = Math.max(0, freq - daysElapsed);
+            }
+
+            const hasActiveDefer = Boolean(
+                lastDeferIso &&
+                (!lastDoneIso || new Date(lastDeferIso).getTime() > new Date(lastDoneIso).getTime())
+            );
+
+            return {
+                isDue, freq, daysElapsed, daysRemaining,
+                lastDoneIso, lastDoneDisplay, lastDoneBy, lastMethod,
+                hasActiveDefer, lastDeferIso, lastDeferReason, lastDeferBy
+            };
+        };
+
+        window.getDueHaccpTasksForActiveLoc = function() {
+            const locKey = window.getLocationKey();
+            return (window.haccpTasksData || []).filter(t => {
+                if (!window.isHaccpTaskApplicableToLoc(t, locKey)) return false;
+                return window.getHaccpTaskStatusForLoc(t, locKey).isDue;
+            });
+        };
+
+        window.updateHaccpBadge = function() {
+            const dueTasks = window.getDueHaccpTasksForActiveLoc();
+            const badge = document.getElementById('haccp-badge-drawer');
+            if (!badge) return;
+            if (dueTasks.length > 0) {
+                badge.innerText = dueTasks.length;
+                badge.style.display = 'inline-block';
+            } else {
+                badge.style.display = 'none';
+            }
+        };
+
+        window.checkAndTriggerHaccpMandatoryPopup = function(forceOpen = false) {
+            if (!window.activeLocation || !window.currentUserProfile) return;
+            const locKey = window.getLocationKey();
+            if (!forceOpen && window.haccpPopupDismissedForSession[locKey]) return;
+
+            const dueTasks = window.getDueHaccpTasksForActiveLoc();
+            if (dueTasks.length === 0) {
+                if (forceOpen) window.showAlert("✅ Tutte le pulizie HACCP di questa sede risultano già in regola!");
+                return;
+            }
+            window.openHaccpMandatoryModal(forceOpen);
+        };
+
+        window.openHaccpMandatoryModal = function(forceOpen = false) {
+            if (!window.checkAuthGuard()) return;
+            const dueTasks = window.getDueHaccpTasksForActiveLoc();
+            if (dueTasks.length === 0) {
+                return window.showAlert("✅ Nessuna pulizia scaduta per questa sede!");
+            }
+
+            window.haccpMandatoryDrafts = {};
+            dueTasks.forEach(t => {
+                const methodsArr = (t.methods || "Detergente + Sanificante").split(',').map(m => m.trim()).filter(Boolean);
+                window.haccpMandatoryDrafts[String(t.id)] = {
+                    choice: '',
+                    method: methodsArr[0] || 'Detergente + Sanificante',
+                    reason: ''
+                };
+            });
+
+            const sub = document.getElementById('haccp-mandatory-subtitle');
+            if (sub) sub.innerText = `Sede: ${window.activeLocation} • ${dueTasks.length} attività da verificare`;
+
+            const isAdmin = window.currentUserProfile && window.currentUserProfile.role === 'admin';
+            const skipBtn = document.getElementById('btn-haccp-admin-skip');
+            if (skipBtn) skipBtn.style.display = isAdmin ? 'block' : 'none';
+
+            window.renderHaccpMandatoryList(dueTasks);
+            document.getElementById('haccp-mandatory-backdrop').classList.add('active');
+        };
+
+        window.renderHaccpMandatoryList = function(dueTasks) {
+            const container = document.getElementById('haccp-mandatory-list');
+            if (!container) return;
+            const locKey = window.getLocationKey();
+            container.innerHTML = '';
+
+            dueTasks.forEach(t => {
+                const strId = String(t.id);
+                const st = window.getHaccpTaskStatusForLoc(t, locKey);
+                const draft = window.haccpMandatoryDrafts[strId] || { choice: '', method: '', reason: '' };
+                const methodsArr = (t.methods || "Detergente + Sanificante").split(',').map(m => m.trim()).filter(Boolean);
+
+                const stateClass = draft.choice === 'done' ? 'state-done' : (draft.choice === 'defer' ? 'state-defer' : '');
+                const freqLabel = st.freq === 1 ? 'Giornaliera (1 gg)' : (st.freq === 7 ? 'Settimanale (7 gg)' : `Ogni ${st.freq} gg`);
+                const lastInfo = st.lastDoneDisplay
+                    ? `Ultima volta: <b>${st.lastDoneDisplay}</b> da <b>${st.lastDoneBy}</b> (${st.daysElapsed} gg fa)`
+                    : `Mai registrata finora per questa sede`;
+                const deferWarning = st.hasActiveDefer
+                    ? `<div style="font-size:11px; color:#b45309; background:#fef3c7; padding:4px 7px; border-radius:5px; margin-top:4px; border:1px solid #fde68a;">⚠️ Già rimandata da <b>${st.lastDeferBy}</b>: "${st.lastDeferReason}"</div>`
+                    : '';
+
+                const chipsHtml = methodsArr.map(m => {
+                    const activeCls = draft.method === m ? 'active' : '';
+                    return `<button type="button" class="haccp-chip ${activeCls}" onclick="setHaccpDraftMethod('${strId}', '${m.replace(/'/g, "\\'")}')">${m}</button>`;
+                }).join('');
+
+                container.innerHTML += `
+                    <div class="haccp-mandatory-item ${stateClass}">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">
+                            <div style="font-size:14px; font-weight:800; color:#0f172a;">🧼 ${t.name}</div>
+                            <span style="font-size:10px; font-weight:800; background:#fee2e2; color:#991b1b; padding:2px 7px; border-radius:10px; white-space:nowrap;">${freqLabel}</span>
+                        </div>
+                        <div style="font-size:11px; color:#475569; margin-top:3px;">${lastInfo}</div>
+                        ${deferWarning}
+                        <div class="haccp-choice-row">
+                            <button type="button" class="btn-haccp-yes ${draft.choice === 'done' ? 'selected' : ''}" onclick="setHaccpDraftChoice('${strId}', 'done')">✅ Fatto</button>
+                            <button type="button" class="btn-haccp-no ${draft.choice === 'defer' ? 'selected' : ''}" onclick="setHaccpDraftChoice('${strId}', 'defer')">❌ Non fatto (Rimanda)</button>
+                        </div>
+                        <div style="display:${draft.choice === 'done' ? 'block' : 'none'}; margin-top:8px; border-top:1px dashed #bbf7d0; padding-top:8px;">
+                            <div style="font-size:11px; font-weight:700; color:#166534;">Come hai eseguito la pulizia?</div>
+                            <div class="haccp-method-chips">${chipsHtml}</div>
+                            <input type="text" class="form-control" style="margin-top:6px; padding:7px; font-size:12px;" value="${draft.method.replace(/"/g, '&quot;')}" oninput="window.haccpMandatoryDrafts['${strId}'].method = this.value" placeholder="Specifica prodotto o modalità...">
+                        </div>
+                        <div style="display:${draft.choice === 'defer' ? 'block' : 'none'}; margin-top:8px; border-top:1px dashed #fde68a; padding-top:8px;">
+                            <div style="font-size:11px; font-weight:700; color:#92400e;">Motivo del rinvio (Obbligatorio):</div>
+                            <input type="text" class="form-control" style="margin-top:4px; padding:7px; font-size:12px;" value="${draft.reason.replace(/"/g, '&quot;')}" oninput="window.haccpMandatoryDrafts['${strId}'].reason = this.value" placeholder="es. Friggitrice ancora calda, manca sgrassatore...">
+                        </div>
+                    </div>
+                `;
+            });
+        };
+
+        window.setHaccpDraftChoice = function(strId, choice) {
+            if (!window.haccpMandatoryDrafts[strId]) {
+                window.haccpMandatoryDrafts[strId] = { choice: '', method: '', reason: '' };
+            }
+            window.haccpMandatoryDrafts[strId].choice = choice;
+            window.renderHaccpMandatoryList(window.getDueHaccpTasksForActiveLoc());
+        };
+
+        window.setHaccpDraftMethod = function(strId, method) {
+            if (!window.haccpMandatoryDrafts[strId]) {
+                window.haccpMandatoryDrafts[strId] = { choice: 'done', method: '', reason: '' };
+            }
+            window.haccpMandatoryDrafts[strId].method = method;
+            window.renderHaccpMandatoryList(window.getDueHaccpTasksForActiveLoc());
+        };
+
+        window.skipHaccpMandatoryAsAdmin = function() {
+            const locKey = window.getLocationKey();
+            window.haccpPopupDismissedForSession[locKey] = true;
+            document.getElementById('haccp-mandatory-backdrop').classList.remove('active');
+            window.showAlert("⭐ Controllo HACCP saltato in modalità Admin DEV.");
+        };
+
+        window.submitHaccpMandatoryResponses = async function() {
+            if (!window.checkAuthGuard()) return;
+            const dueTasks = window.getDueHaccpTasksForActiveLoc();
+            const locKey = window.getLocationKey();
+            const opName = window.currentUserProfile.name;
+
+            for (const t of dueTasks) {
+                const strId = String(t.id);
+                const d = window.haccpMandatoryDrafts[strId];
+                if (!d || !d.choice) {
+                    return window.showAlert(`⚠️ Seleziona "✅ Fatto" oppure "❌ Non fatto" per: ${t.name}`);
+                }
+                if (d.choice === 'done' && !d.method.trim()) {
+                    return window.showAlert(`⚠️ Indica come hai pulito: ${t.name}`);
+                }
+                if (d.choice === 'defer' && !d.reason.trim()) {
+                    return window.showAlert(`⚠️ Inserisci la giustificazione del rinvio per: ${t.name}`);
+                }
+            }
+
+            try {
+                const batch = writeBatch(db);
+                const nowIso = new Date().toISOString();
+                const nowDisplay = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                let baseLogId = Date.now();
+
+                dueTasks.forEach((t, idx) => {
+                    const strId = String(t.id);
+                    const d = window.haccpMandatoryDrafts[strId];
+                    const taskRef = doc(db, "haccpTasks", strId);
+                    const logId = baseLogId + idx;
+                    const logRef = doc(db, "haccpLogs", String(logId));
+
+                    if (d.choice === 'done') {
+                        const upd = {};
+                        upd[`lastDoneIso_${locKey}`] = nowIso;
+                        upd[`lastDoneDisplay_${locKey}`] = nowDisplay;
+                        upd[`lastDoneBy_${locKey}`] = opName;
+                        upd[`lastMethod_${locKey}`] = d.method.trim();
+                        upd[`lastDeferIso_${locKey}`] = "";
+                        upd[`lastDeferReason_${locKey}`] = "";
+                        upd[`lastDeferBy_${locKey}`] = "";
+                        batch.update(taskRef, upd);
+
+                        batch.set(logRef, {
+                            id: logId, taskId: t.id, taskName: t.name,
+                            location: window.activeLocation, locationKey: locKey,
+                            status: "done", operator: opName, method: d.method.trim(), reason: "",
+                            timestampIso: nowIso, timestampDisplay: nowDisplay
+                        });
+                    } else {
+                        const upd = {};
+                        upd[`lastDeferIso_${locKey}`] = nowIso;
+                        upd[`lastDeferReason_${locKey}`] = d.reason.trim();
+                        upd[`lastDeferBy_${locKey}`] = opName;
+                        batch.update(taskRef, upd);
+
+                        batch.set(logRef, {
+                            id: logId, taskId: t.id, taskName: t.name,
+                            location: window.activeLocation, locationKey: locKey,
+                            status: "deferred", operator: opName, method: "", reason: d.reason.trim(),
+                            timestampIso: nowIso, timestampDisplay: nowDisplay
+                        });
+                    }
+                });
+
+                await batch.commit();
+                window.haccpPopupDismissedForSession[locKey] = true;
+                document.getElementById('haccp-mandatory-backdrop').classList.remove('active');
+                window.showAlert("✅ Risposte Pulizie & HACCP salvate in DEV!");
+            } catch (e) {
+                window.showAlert(`❌ Errore salvataggio HACCP: ${e.message}`);
+            }
+        };
+
+        window.renderHaccpView = function() {
+            const container = document.getElementById('haccp-tasks-list');
+            const locLabel = document.getElementById('haccp-view-location-label');
+            if (locLabel) locLabel.innerText = window.activeLocation || 'Non selezionata';
+            if (!container) return;
+
+            const locKey = window.getLocationKey();
+            const statusFilter = document.getElementById('filter-haccp-status')?.value || 'all';
+            const freqFilter = document.getElementById('filter-haccp-freq')?.value || 'all';
+            const searchTxt = (document.getElementById('search-haccp-input')?.value || '').toLowerCase().trim();
+
+            const list = (window.haccpTasksData || []).filter(t => {
+                if (!window.isHaccpTaskApplicableToLoc(t, locKey)) return false;
+                const st = window.getHaccpTaskStatusForLoc(t, locKey);
+                if (statusFilter === 'due' && !st.isDue) return false;
+                if (statusFilter === 'ok' && st.isDue) return false;
+                if (freqFilter === 'daily' && st.freq !== 1) return false;
+                if (freqFilter === 'weekly' && (st.freq < 2 || st.freq > 7)) return false;
+                if (freqFilter === 'deep' && st.freq <= 7) return false;
+                if (searchTxt && !t.name.toLowerCase().includes(searchTxt)) return false;
+                return true;
+            });
+
+            if (list.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding:24px; color:#64748b; font-size:13px;">Nessuna attività di pulizia trovata con i filtri attuali.</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            list.forEach(t => {
+                const st = window.getHaccpTaskStatusForLoc(t, locKey);
+                const freqLabel = st.freq === 1 ? 'Ogni giorno (1 gg)' : (st.freq === 7 ? 'Settimanale (7 gg)' : `Ogni ${st.freq} giorni`);
+                const borderCol = st.isDue ? '#dc2626' : '#16a34a';
+                const statusBadge = st.isDue
+                    ? `<span style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800;">🚨 DA FARE ORA</span>`
+                    : `<span style="background:#dcfce7; color:#166534; border:1px solid #86efac; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:800;">✅ IN REGOLA (tra ${st.daysRemaining} gg)</span>`;
+
+                const historyLine = st.lastDoneDisplay
+                    ? `<div class="item-subtext" style="margin-top:4px;">✍️ Ultima pulizia: <b>${st.lastDoneDisplay}</b> da <b>${st.lastDoneBy}</b> • Metodo: <i>${st.lastMethod}</i></div>`
+                    : `<div class="item-subtext" style="margin-top:4px; color:#b91c1c;">⚠️ Nessuna firma registrata finora.</div>`;
+
+                const deferLine = st.hasActiveDefer
+                    ? `<div class="item-note-pill" style="background:#fffbeb; border-color:#fde68a; color:#92400e;">⏳ Rimandata il ${new Date(st.lastDeferIso).toLocaleString('it-IT', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })} da <b>${st.lastDeferBy}</b>: "${st.lastDeferReason}"</div>`
+                    : '';
+
+                container.innerHTML += `
+                    <div class="card-item ${st.isDue ? 'low-stock-alert' : ''}">
+                        <div class="item-name-box" style="border-left-color:${borderCol};">
+                            <div class="item-name">
+                                <span>🧼 ${t.name}</span>
+                                ${statusBadge}
+                            </div>
+                            <div class="badges-row">
+                                <span class="category-label-tag">⏱️ ${freqLabel}</span>
+                            </div>
+                            ${historyLine}
+                            ${deferLine}
+                        </div>
+                        <div class="action-row-btn" style="justify-content:flex-end;">
+                            <button class="btn-save" style="padding:7px 12px; font-size:12px;" onclick="openHaccpSingleModal('${t.id}')">✍️ Firma / Aggiorna</button>
+                        </div>
+                    </div>
+                `;
+            });
+        };
+
+        window.openHaccpSingleModal = function(taskId) {
+            if (!window.checkAuthGuard()) return;
+            const task = (window.haccpTasksData || []).find(t => String(t.id) === String(taskId));
+            if (!task) return;
+
+            const locKey = window.getLocationKey();
+            const st = window.getHaccpTaskStatusForLoc(task, locKey);
+            const methodsArr = (task.methods || "Detergente + Sanificante").split(',').map(m => m.trim()).filter(Boolean);
+
+            document.getElementById('haccp-single-task-id').value = String(task.id);
+            document.getElementById('haccp-single-title').innerText = `🧼 ${task.name}`;
+            document.getElementById('haccp-single-history-info').innerHTML = st.lastDoneDisplay
+                ? `Ultimo intervento: <b>${st.lastDoneDisplay}</b> da <b>${st.lastDoneBy}</b> (<i>${st.lastMethod}</i>)`
+                : `Nessun intervento precedente registrato in questa sede.`;
+
+            document.getElementById('haccp-single-action').value = 'done';
+            document.getElementById('haccp-single-method-input').value = methodsArr[0] || '';
+            document.getElementById('haccp-single-reason-input').value = '';
+
+            const chipsContainer = document.getElementById('haccp-single-chips');
+            chipsContainer.innerHTML = methodsArr.map(m =>
+                `<button type="button" class="haccp-chip" onclick="document.getElementById('haccp-single-method-input').value='${m.replace(/'/g, "\\'")}'">${m}</button>`
+            ).join('');
+
+            window.toggleHaccpSingleFields();
+            window.closeAll();
+            document.getElementById('haccp-single-sign-modal').classList.add('active');
+            document.getElementById('overlay').classList.add('active');
+        };
+
+        window.closeHaccpSingleModal = function() {
+            document.getElementById('haccp-single-sign-modal').classList.remove('active');
+            document.getElementById('overlay').classList.remove('active');
+        };
+
+        window.toggleHaccpSingleFields = function() {
+            const action = document.getElementById('haccp-single-action').value;
+            document.getElementById('haccp-single-done-group').style.display = action === 'done' ? 'block' : 'none';
+            document.getElementById('haccp-single-defer-group').style.display = action === 'defer' ? 'block' : 'none';
+        };
+
+        window.submitHaccpSingleAction = async function() {
+            if (!window.checkAuthGuard()) return;
+            const taskId = document.getElementById('haccp-single-task-id').value;
+            const task = (window.haccpTasksData || []).find(t => String(t.id) === String(taskId));
+            if (!task) return;
+
+            const action = document.getElementById('haccp-single-action').value;
+            const methodVal = document.getElementById('haccp-single-method-input').value.trim();
+            const reasonVal = document.getElementById('haccp-single-reason-input').value.trim();
+            const locKey = window.getLocationKey();
+            const opName = window.currentUserProfile.name;
+
+            if (action === 'done' && !methodVal) return window.showAlert("⚠️ Specifica come è stata eseguita la pulizia.");
+            if (action === 'defer' && !reasonVal) return window.showAlert("⚠️ Inserisci la giustificazione per rimandare.");
+
+            const nowIso = new Date().toISOString();
+            const nowDisplay = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const logId = Date.now();
+
+            try {
+                const taskRef = doc(db, "haccpTasks", String(task.id));
+                const logRef = doc(db, "haccpLogs", String(logId));
+
+                if (action === 'done') {
+                    const upd = {};
+                    upd[`lastDoneIso_${locKey}`] = nowIso;
+                    upd[`lastDoneDisplay_${locKey}`] = nowDisplay;
+                    upd[`lastDoneBy_${locKey}`] = opName;
+                    upd[`lastMethod_${locKey}`] = methodVal;
+                    upd[`lastDeferIso_${locKey}`] = "";
+                    upd[`lastDeferReason_${locKey}`] = "";
+                    upd[`lastDeferBy_${locKey}`] = "";
+                    await updateDoc(taskRef, upd);
+
+                    await setDoc(logRef, {
+                        id: logId, taskId: task.id, taskName: task.name,
+                        location: window.activeLocation, locationKey: locKey,
+                        status: "done", operator: opName, method: methodVal, reason: "",
+                        timestampIso: nowIso, timestampDisplay: nowDisplay
+                    });
+                    window.showAlert(`✅ Pulizia "${task.name}" firmata!`);
+                } else {
+                    const upd = {};
+                    upd[`lastDeferIso_${locKey}`] = nowIso;
+                    upd[`lastDeferReason_${locKey}`] = reasonVal;
+                    upd[`lastDeferBy_${locKey}`] = opName;
+                    await updateDoc(taskRef, upd);
+
+                    await setDoc(logRef, {
+                        id: logId, taskId: task.id, taskName: task.name,
+                        location: window.activeLocation, locationKey: locKey,
+                        status: "deferred", operator: opName, method: "", reason: reasonVal,
+                        timestampIso: nowIso, timestampDisplay: nowDisplay
+                    });
+                    window.showAlert(`⏳ Pulizia "${task.name}" rimandata con giustificazione.`);
+                }
+
+                window.closeHaccpSingleModal();
+            } catch (e) {
+                window.showAlert(`❌ Errore: ${e.message}`);
+            }
+        };
+
+        window.renderAdminHaccpSection = function() {
+            const tasksCont = document.getElementById('admin-haccp-tasks-container');
+            const logsCont = document.getElementById('admin-haccp-logs-container');
+
+            if (tasksCont) {
+                if (!window.haccpTasksData || window.haccpTasksData.length === 0) {
+                    tasksCont.innerHTML = `<div style="font-size:12px; color:#64748b; text-align:center; padding:8px;">Nessuna voce HACCP configurata. Clicca "🔄 Carica Default".</div>`;
+                } else {
+                    tasksCont.innerHTML = window.haccpTasksData.map(t => {
+                        const scopeLbl = t.locationScope === 'vasastan' ? 'Solo Vasastan' : (t.locationScope === 'ostermalm' ? 'Solo Östermalm' : 'Entrambe le sedi');
+                        return `
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; border-bottom:1px solid #f1f5f9; padding:6px 4px;">
+                                <div style="min-width:0;">
+                                    <div style="font-size:12px; font-weight:800; color:#0f172a;">🧼 ${t.name}</div>
+                                    <div style="font-size:10px; color:#64748b;">Ogni <b>${t.frequencyDays} gg</b> • ${scopeLbl}</div>
+                                </div>
+                                <div style="display:flex; gap:4px; flex-shrink:0;">
+                                    <button onclick="openHaccpTaskModal('${t.id}')" class="btn-action-edit" style="padding:3px 7px; font-size:11px;">✏️</button>
+                                    <button onclick="deleteHaccpTaskFromAdmin('${t.id}')" class="btn-action-del" style="padding:3px 7px; font-size:11px;">🗑️</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            if (logsCont) {
+                if (!window.haccpLogsData || window.haccpLogsData.length === 0) {
+                    logsCont.innerHTML = `<div style="font-size:12px; color:#64748b; text-align:center; padding:8px;">Nessun log registrato finora in DEV.</div>`;
+                } else {
+                    logsCont.innerHTML = window.haccpLogsData.slice(0, 30).map(l => {
+                        const isDeferred = l.status === 'deferred';
+                        const bg = isDeferred ? '#fffbeb' : '#f0fdf4';
+                        const border = isDeferred ? '#fde68a' : '#bbf7d0';
+                        const badge = isDeferred
+                            ? `<span style="background:#fef3c7; color:#92400e; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px;">❌ RIMANDATA</span>`
+                            : `<span style="background:#dcfce7; color:#166534; padding:1px 6px; border-radius:4px; font-weight:800; font-size:10px;">✅ FATTO</span>`;
+                        const detail = isDeferred
+                            ? `Motivo: <b>"${l.reason}"</b>`
+                            : `Metodo: <i>${l.method}</i>`;
+                        return `
+                            <div style="background:${bg}; border:1px solid ${border}; border-radius:6px; padding:6px 8px; font-size:11px;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                                    <b>${l.taskName}</b>
+                                    ${badge}
+                                </div>
+                                <div style="color:#475569; margin-top:2px;">📍 ${(l.location || '').split(' ')[0]} • 👤 <b>${l.operator}</b> • 🕒 ${l.timestampDisplay}</div>
+                                <div style="color:#1e293b; margin-top:2px;">${detail}</div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        };
+
+        window.openHaccpTaskModal = function(taskId = null) {
+            if (!window.checkAuthGuard()) return;
+            window.closeAll();
+            document.getElementById('edit-haccp-task-id').value = '';
+            document.getElementById('haccp-field-name').value = '';
+            document.getElementById('haccp-field-freq').value = 7;
+            document.getElementById('haccp-field-scope').value = 'both';
+            document.getElementById('haccp-field-methods').value = 'Detergente + Sanificante, Sgrassatore + Risciacquo';
+
+            if (taskId) {
+                const t = (window.haccpTasksData || []).find(x => String(x.id) === String(taskId));
+                if (t) {
+                    document.getElementById('haccp-task-modal-title').innerText = '✏️ Modifica Voce Pulizia HACCP';
+                    document.getElementById('edit-haccp-task-id').value = String(t.id);
+                    document.getElementById('haccp-field-name').value = t.name || '';
+                    document.getElementById('haccp-field-freq').value = t.frequencyDays || 7;
+                    document.getElementById('haccp-field-scope').value = t.locationScope || 'both';
+                    document.getElementById('haccp-field-methods').value = t.methods || '';
+                }
+            } else {
+                document.getElementById('haccp-task-modal-title').innerText = '➕ Nuova Attività Pulizia HACCP';
+            }
+
+            document.getElementById('haccp-task-modal').classList.add('active');
+            document.getElementById('overlay').classList.add('active');
+        };
+
+        window.closeHaccpTaskModal = function() {
+            document.getElementById('haccp-task-modal').classList.remove('active');
+            document.getElementById('overlay').classList.remove('active');
+        };
+
+        window.saveHaccpTaskFromAdmin = async function() {
+            if (!window.checkAuthGuard()) return;
+            const editId = document.getElementById('edit-haccp-task-id').value;
+            const name = document.getElementById('haccp-field-name').value.trim();
+            const freq = Math.max(1, parseInt(document.getElementById('haccp-field-freq').value, 10) || 1);
+            const scope = document.getElementById('haccp-field-scope').value;
+            const methods = document.getElementById('haccp-field-methods').value.trim() || 'Detergente + Sanificante';
+
+            if (!name) return window.showAlert("⚠️ Inserisci il nome dell'attività di pulizia.");
+
+            try {
+                if (editId) {
+                    await updateDoc(doc(db, "haccpTasks", editId), {
+                        name, frequencyDays: freq, locationScope: scope, methods
+                    });
+                    window.showAlert("✅ Attività HACCP aggiornata!");
+                } else {
+                    const newId = Date.now();
+                    await setDoc(doc(db, "haccpTasks", String(newId)), {
+                        id: newId, name, frequencyDays: freq, locationScope: scope, methods,
+                        lastDoneIso_vasastan: "", lastDoneDisplay_vasastan: "", lastDoneBy_vasastan: "", lastMethod_vasastan: "",
+                        lastDeferIso_vasastan: "", lastDeferReason_vasastan: "", lastDeferBy_vasastan: "",
+                        lastDoneIso_ostermalm: "", lastDoneDisplay_ostermalm: "", lastDoneBy_ostermalm: "", lastMethod_ostermalm: "",
+                        lastDeferIso_ostermalm: "", lastDeferReason_ostermalm: "", lastDeferBy_ostermalm: ""
+                    });
+                    window.showAlert("✅ Nuova attività HACCP aggiunta!");
+                }
+                window.closeHaccpTaskModal();
+            } catch (e) {
+                window.showAlert(`❌ Errore salvataggio: ${e.message}`);
+            }
+        };
+
+        window.deleteHaccpTaskFromAdmin = async function(taskId) {
+            if (!window.checkAuthGuard()) return;
+            if (!confirm("Eliminare questa voce dalla checklist Pulizie & HACCP?")) return;
+            try {
+                await deleteDoc(doc(db, "haccpTasks", String(taskId)));
+                window.showAlert("🗑️ Voce HACCP eliminata.");
+            } catch (e) {
+                window.showAlert(`❌ Errore eliminazione: ${e.message}`);
+            }
+        };
+
+        window.seedDefaultHaccpTasks = async function() {
+            if (!window.checkAuthGuard()) return;
+            if (!confirm("Caricare / ripristinare le 13 voci predefinite di Pulizie & HACCP nel DB DEV?")) return;
+            try {
+                const batch = writeBatch(db);
+                window.defaultHaccpTasks.forEach(t => {
+                    batch.set(doc(db, "haccpTasks", String(t.id)), {
+                        ...t,
+                        lastDoneIso_vasastan: "", lastDoneDisplay_vasastan: "", lastDoneBy_vasastan: "", lastMethod_vasastan: "",
+                        lastDeferIso_vasastan: "", lastDeferReason_vasastan: "", lastDeferBy_vasastan: "",
+                        lastDoneIso_ostermalm: "", lastDoneDisplay_ostermalm: "", lastDoneBy_ostermalm: "", lastMethod_ostermalm: "",
+                        lastDeferIso_ostermalm: "", lastDeferReason_ostermalm: "", lastDeferBy_ostermalm: ""
+                    }, { merge: true });
+                });
+                await batch.commit();
+                window.showAlert("✅ 13 voci predefinite Pulizie & HACCP caricate in DEV!");
+            } catch (e) {
+                window.showAlert(`❌ Errore caricamento default: ${e.message}`);
+            }
         };
 
         window.updateBugBadgesAndAdminList = function() {
