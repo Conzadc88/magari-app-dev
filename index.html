@@ -4,21 +4,20 @@
 <!--
 ====================================================================
 [MAGARI APP - DEVELOPMENT / TEST ENVIRONMENT]
-- VERSION: v4.5.0-DEV
+- VERSION: v4.5.1-DEV
 - FIREBASE PROJECT: magari-app-dev (ISOLATO DALLA PRODUZIONE)
 - CHANGELOG:
+  [v4.5.1-DEV]
+  1. Fix Drawer Menu & Header: position: fixed (resta sempre fermo sullo schermo
+     anche scorrendo verso il basso).
+  2. Modale Ricetta con chiusura rapida "✕" fissa in alto a destra.
+  3. Pulizie & HACCP completo:
+     - Salvataggio persistente ordine (haccpTasks) su Firestore.
+     - CRUD completo Admin (Aggiungi, Modifica, Elimina voci HACCP).
+     - Modale Registrazione Check Staff: Esito "Eseguita" (come/note) oppure
+       "Non Eseguita" (motivo obbligatorio) + storico ultimi log sulla scheda.
   [v4.5.0-DEV]
-  1. Sezione "📖 Ricette & Preparazioni" condivisa tra Vasastan e Östermalm (Firestore: recipes)
-     con moltiplicatore dosi (x0.5, x1, x2, x3, x5, custom), spunta passaggi, allergeni,
-     scadenze HACCP, stampa scheda ed Editor Admin.
-  2. Fix sincronizzazione Ricette: modifica singola scheda senza nascondere le altre 15.
-  3. Sezione "🧼 Pulizie & HACCP" con filtri zona/frequenza, alert scadute, storico log
-     e modale Admin "↕️ Riordina Pulizie" (frecce Su/Giù).
-  [v4.3.8-DEV]
-  - Ottimizzazione Avvio (Lazy Render, Debounce Firestore, SheetJS On-Demand, Limit 40 Storico)
-  - Blocco Ordini separato per Sede (Vasastan / Östermalm) + Badge Fornitore in Magazzino
-  - Riempi Sotto-Scorta Automatico, Tasto Riordina nello Storico, Copia Testo Ordine
-  - Note Operative sui prodotti e Conversione Confezioni & Litri in Export Excel
+  - Sezione Ricette & Preparazioni condivisa con moltiplicatore dosi e fix sync.
 ====================================================================
 -->
     <meta charset="UTF-8">
@@ -37,11 +36,11 @@
     <meta name="apple-mobile-web-app-title" content="Magari DEV">
     
     <!-- Icone Schermata Home & Favicon -->
-    <link rel="manifest" href="manifest.json?v=4.5.0-dev">
-    <link rel="apple-touch-icon" href="logo-square.png?v=4.5.0-dev">
-    <link rel="icon" type="image/png" href="logo-square.png?v=4.5.0-dev">
+    <link rel="manifest" href="manifest.json?v=4.5.1-dev">
+    <link rel="apple-touch-icon" href="logo-square.png?v=4.5.1-dev">
+    <link rel="icon" type="image/png" href="logo-square.png?v=4.5.1-dev">
 
-    <title>Magari v4.5.0 [DEV TEST]</title>
+    <title>Magari v4.5.1 [DEV TEST]</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -67,9 +66,10 @@
         html, body { width: 100%; overflow-x: hidden; background-color: var(--bg); color: var(--text); }
         body { display: flex; justify-content: center; min-height: 100vh; }
 
-        .app-container { width: 100%; max-width: 430px; min-height: 100vh; background-color: var(--bg); position: relative; box-shadow: 0 0 25px rgba(0,0,0,0.06); display: flex; flex-direction: column; transition: max-width 0.3s ease; overflow-x: hidden; }
+        .app-container { width: 100%; max-width: 430px; min-height: 100vh; background-color: var(--bg); position: relative; box-shadow: 0 0 25px rgba(0,0,0,0.06); display: flex; flex-direction: column; padding-top: 62px; }
         
-        .header { background: linear-gradient(135deg, #b45309, #78350f); color: white; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; box-shadow: 0 3px 6px rgba(0,0,0,0.12); }
+        /* HEADER SEMPRE FISSO IN ALTO */
+        .header { background: linear-gradient(135deg, #b45309, #78350f); color: white; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; height: 62px; z-index: 1200; box-shadow: 0 3px 6px rgba(0,0,0,0.14); }
         .menu-btn { background: none; border: none; color: white; font-size: 24px; cursor: pointer; }
         .header-brand-text { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
         .brand-title { font-family: 'Cinzel', 'Times New Roman', serif; font-size: 20px; font-weight: 700; color: #ffffff; letter-spacing: 2px; line-height: 1; text-transform: uppercase; }
@@ -152,20 +152,24 @@
         .faq-question { font-size: 14px; font-weight: 800; color: var(--primary); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
         .faq-answer { font-size: 13px; color: #334155; line-height: 1.4; }
 
-        .drawer { position: absolute; top: 0; left: -280px; width: 280px; height: 100%; min-height: 100vh; background-color: #faf7f0; box-shadow: 4px 0 20px rgba(0,0,0,0.12); transition: left 0.3s ease; z-index: 2000; padding: 20px; overflow-y: auto; border-right: 1px solid #e7dfd3; }
-        .drawer.open { left: 0; }
-        .drawer-header { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 16px; background: linear-gradient(135deg, #b45309, #78350f); border-radius: 12px; padding: 16px 12px; }
+        /* DRAWER & OVERLAY FISSI ALLO SCHERMO (NON SCORRONO CON LA PAGINA) */
+        .drawer { position: fixed; top: 0; left: 0; transform: translateX(-105%); width: 280px; height: 100dvh; background-color: #faf7f0; box-shadow: 4px 0 20px rgba(0,0,0,0.18); transition: transform 0.28s ease; z-index: 4000; padding: 16px 18px 28px 18px; overflow-y: auto; -webkit-overflow-scrolling: touch; border-right: 1px solid #e7dfd3; }
+        .drawer.open { transform: translateX(0); }
+        .drawer-header { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 14px; background: linear-gradient(135deg, #b45309, #78350f); border-radius: 12px; padding: 14px 12px; position: relative; }
         .drawer-menu { list-style: none; }
         .drawer-menu li { padding: 11px 10px; font-size: 14px; font-weight: 600; color: #2d3748; border-bottom: 1px solid #e7dfd3; cursor: pointer; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; transition: background 0.15s ease; }
         .drawer-menu li:active { background-color: #fefbf3; color: #b45309; }
 
-        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; min-height: 100vh; background: rgba(0,0,0,0.5); display: none; z-index: 1000; backdrop-filter: blur(3px); }
+        .overlay { position: fixed; inset: 0; width: 100vw; height: 100dvh; background: rgba(0,0,0,0.52); display: none; z-index: 3500; backdrop-filter: blur(3px); }
         .overlay.active { display: block; }
 
-        .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #ffffff; padding: 20px; border-radius: 16px; width: 94%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 15px 30px rgba(0,0,0,0.18); display: none; z-index: 9999; border: 1px solid var(--border); }
+        .modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #ffffff; padding: 20px; border-radius: 16px; width: 94%; max-width: 520px; max-height: 90dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; box-shadow: 0 15px 30px rgba(0,0,0,0.18); display: none; z-index: 9999; border: 1px solid var(--border); }
         .modal.active { display: block !important; }
         
-        .modal-title { font-size: 16px; font-weight: 800; margin-bottom: 12px; padding: 8px 12px; background: #fefbf3; color: #b45309; border-radius: 8px; border-left: 4px solid #b45309; border: 1px solid #f3e8d2; }
+        .modal-title { font-size: 16px; font-weight: 800; margin-bottom: 12px; padding: 8px 12px; background: #fefbf3; color: #b45309; border-radius: 8px; border-left: 4px solid #b45309; border: 1px solid #f3e8d2; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .modal-close-x { background: #f1f5f9; border: 1px solid #cbd5e1; color: #1e293b; width: 32px; height: 32px; min-width: 32px; border-radius: 50%; font-size: 16px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .modal-close-x:active { background: #fee2e2; color: #dc2626; border-color: #fca5a5; }
+
         .form-group { margin-bottom: 10px; }
         .form-group label { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 4px; }
         .form-control { width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; background-color: white; }
@@ -196,7 +200,7 @@
 
         .badge-notification { background: var(--danger); color: white; border-radius: 12px; font-size: 11px; font-weight: 800; padding: 2px 8px; display: inline-block; }
 
-        /* STILI NUOVE SEZIONI V4.5.0: RICETTE & PULIZIE HACCP */
+        /* STILI RICETTE & PULIZIE HACCP (V4.5.1) */
         .recipe-line-badge { display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 3px 7px; border-radius: 5px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
         .recipe-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; background: #f5f5f4; color: #44403c; margin-top: 4px; margin-right: 4px; }
         .recipe-pill.haccp { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
@@ -210,6 +214,10 @@
         .step-item { display: flex; gap: 8px; align-items: flex-start; background: #faf8f5; border: 1px solid #e7dfd3; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; font-size: 13px; line-height: 1.35; cursor: pointer; }
         .step-item.done { opacity: 0.55; text-decoration: line-through; background: #f1f5f9; }
         .reorder-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #faf8f5; border: 1px solid #e7dfd3; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+        .recipe-sticky-top { position: sticky; top: -20px; background: #ffffff; z-index: 10; padding: 12px 0 8px 0; margin-top: -12px; border-bottom: 1px solid #e7dfd3; margin-bottom: 10px; }
+        .haccp-log-pill { font-size: 11px; padding: 5px 8px; border-radius: 6px; margin-top: 4px; line-height: 1.35; }
+        .haccp-log-pill.done { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+        .haccp-log-pill.skipped { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
         @media print {
             body * { visibility: hidden; }
             #recipe-detail-modal, #recipe-detail-modal * { visibility: visible; }
@@ -226,10 +234,10 @@
     <div id="realtime-user-toast-container" style="position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 99999; display: flex; flex-direction: column; gap: 8px; width: 92%; max-width: 410px;"></div>
 
     <!-- SELEZIONE SEDE GUARD -->
-    <div class="page-lock-banner" id="location-guard-banner" style="display: flex; position: fixed; z-index: 3000; padding-top: 90px;">
+    <div class="page-lock-banner" id="location-guard-banner" style="display: flex; position: fixed; z-index: 5000; padding-top: 90px;">
         <div class="page-lock-box" style="max-width: 340px;">
             <div style="font-size: 32px; margin-bottom: 8px;">🧪</div>
-            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.5.0)</h3>
+            <h3 style="margin-bottom: 6px; color: #92400e;">Seleziona Sede (DEV v4.5.1)</h3>
             <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">Ambiente di test isolato (<b>magari-app-dev</b>). Seleziona il locale per iniziare.</p>
             <div id="quick-resume-location-box" style="display:none; margin-bottom: 10px;">
                 <button id="btn-quick-resume-loc" class="btn-save" style="width:100%; padding: 12px; font-size: 14px; background: linear-gradient(135deg, #b45309, #78350f); border: 2px solid #fde68a;" onclick="resumeLastLocation()">⚡ Riprendi Ultima Sede</button>
@@ -241,59 +249,60 @@
         </div>
     </div>
 
-    <div class="app-container">
-        <div class="overlay" id="overlay" onclick="closeAll()"></div>
+    <div class="overlay" id="overlay" onclick="closeAll()"></div>
 
-        <!-- DRAWER MENU COMPLETO -->
-        <div class="drawer" id="drawer">
-            <div class="drawer-header" style="text-align: center;">
-                <img src="logo-header.png" alt="Magari Logo" style="max-width: 170px; height: auto; margin-bottom: 4px;" onerror="this.style.display='none'; document.getElementById('drawer-text-fallback').style.display='block';">
-                <div id="drawer-text-fallback" class="brand-title" style="display:none; font-size: 24px;">MAGARI</div>
-                <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.5.0</div>
-            </div>
-
-            <!-- USER ACCOUNT BANNER NELLO MENU -->
-            <div id="drawer-user-box" style="background:#fefbf3; padding:10px; border-radius:10px; margin-bottom:12px; text-align:center; border:1px solid #f3e8d2; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
-                <div id="user-status-text" style="font-size:12px; font-weight:bold; color:#92400e;">👁️ Modalità Lettura (Guest)</div>
-                <button id="btn-auth-action" onclick="openAuthModal()" class="btn-save" style="width:100%; margin-top:6px; padding:6px; font-size:12px; background: linear-gradient(135deg, #2563eb, #1d4ed8);">🔑 Accedi / Registrati</button>
-            </div>
-
-            <ul class="drawer-menu">
-                <li onclick="navigateTo('ordini')">
-                    <span>🛒 Ordini</span>
-                    <span id="cart-badge-drawer" class="badge-notification" style="display:none; background:#b45309;">0</span>
-                </li>
-                <li onclick="navigateTo('scorte')">📦 Scorte (Giacenze)</li>
-                <li onclick="navigateTo('haccp')">
-                    <span>🧼 Pulizie & HACCP</span>
-                    <span id="haccp-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
-                </li>
-                <li onclick="navigateTo('ricette')">
-                    <span>📖 Ricette & Preparazioni</span>
-                    <span id="recipes-badge-drawer" class="badge-notification" style="background:#b45309;">16</span>
-                </li>
-                <li onclick="navigateTo('storico')">
-                    <span>📜 Storico Ordini</span>
-                    <span id="history-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
-                </li>
-                <li onclick="navigateTo('magazzino')">🛠️ Magazzino <span id="lock-icon-magazzino">🔒</span></li>
-                <li onclick="navigateTo('fornitori')">🚚 Fornitori <span id="lock-icon-fornitori">🔒</span></li>
-                <li onclick="navigateTo('sprechi')">📊 Report Consumi <span id="lock-icon-sprechi">🔒</span></li>
-                <li onclick="navigateTo('faq')" style="color:#2563eb; font-weight:bold;">❓ Guida & FAQ</li>
-                <li onclick="navigateTo('bugreport')" style="color:#d97706; font-weight:bold;">🐛 Segnala Bug & Feedback</li>
-                <li onclick="navigateTo('impostazioni')">
-                    <span>⚙️ Impostazioni <span id="lock-icon-impostazioni">🔒</span></span>
-                    <span id="bug-badge-settings" class="badge-notification" style="display:none; background:#d97706;">0</span>
-                </li>
-            </ul>
+    <!-- DRAWER MENU FISSO ALLO SCHERMO -->
+    <div class="drawer" id="drawer">
+        <div class="drawer-header" style="text-align: center;">
+            <button onclick="closeAll()" aria-label="Chiudi Menu" style="position:absolute; top:8px; right:8px; background:rgba(255,255,255,0.2); border:none; color:white; width:28px; height:28px; border-radius:50%; font-weight:bold; cursor:pointer; font-size:14px;">✕</button>
+            <img src="logo-header.png" alt="Magari Logo" style="max-width: 170px; height: auto; margin-bottom: 4px;" onerror="this.style.display='none'; document.getElementById('drawer-text-fallback').style.display='block';">
+            <div id="drawer-text-fallback" class="brand-title" style="display:none; font-size: 24px;">MAGARI</div>
+            <div class="brand-subtitle" style="font-size: 9px; background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV MODE • v4.5.1</div>
         </div>
 
+        <!-- USER ACCOUNT BANNER NELLO MENU -->
+        <div id="drawer-user-box" style="background:#fefbf3; padding:10px; border-radius:10px; margin-bottom:12px; text-align:center; border:1px solid #f3e8d2; box-shadow: 0 2px 4px rgba(0,0,0,0.03);">
+            <div id="user-status-text" style="font-size:12px; font-weight:bold; color:#92400e;">👁️ Modalità Lettura (Guest)</div>
+            <button id="btn-auth-action" onclick="openAuthModal()" class="btn-save" style="width:100%; margin-top:6px; padding:6px; font-size:12px; background: linear-gradient(135deg, #2563eb, #1d4ed8);">🔑 Accedi / Registrati</button>
+        </div>
+
+        <ul class="drawer-menu">
+            <li onclick="navigateTo('ordini')">
+                <span>🛒 Ordini</span>
+                <span id="cart-badge-drawer" class="badge-notification" style="display:none; background:#b45309;">0</span>
+            </li>
+            <li onclick="navigateTo('scorte')">📦 Scorte (Giacenze)</li>
+            <li onclick="navigateTo('haccp')">
+                <span>🧼 Pulizie & HACCP</span>
+                <span id="haccp-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
+            </li>
+            <li onclick="navigateTo('ricette')">
+                <span>📖 Ricette & Preparazioni</span>
+                <span id="recipes-badge-drawer" class="badge-notification" style="background:#b45309;">16</span>
+            </li>
+            <li onclick="navigateTo('storico')">
+                <span>📜 Storico Ordini</span>
+                <span id="history-badge-drawer" class="badge-notification" style="display:none; background:#dc2626;">0</span>
+            </li>
+            <li onclick="navigateTo('magazzino')">🛠️ Magazzino <span id="lock-icon-magazzino">🔒</span></li>
+            <li onclick="navigateTo('fornitori')">🚚 Fornitori <span id="lock-icon-fornitori">🔒</span></li>
+            <li onclick="navigateTo('sprechi')">📊 Report Consumi <span id="lock-icon-sprechi">🔒</span></li>
+            <li onclick="navigateTo('faq')" style="color:#2563eb; font-weight:bold;">❓ Guida & FAQ</li>
+            <li onclick="navigateTo('bugreport')" style="color:#d97706; font-weight:bold;">🐛 Segnala Bug & Feedback</li>
+            <li onclick="navigateTo('impostazioni')">
+                <span>⚙️ Impostazioni <span id="lock-icon-impostazioni">🔒</span></span>
+                <span id="bug-badge-settings" class="badge-notification" style="display:none; background:#d97706;">0</span>
+            </li>
+        </ul>
+    </div>
+
+    <div class="app-container">
         <div class="header">
             <button class="menu-btn" onclick="toggleMenu()">☰</button>
             <div class="header-brand-text">
                 <img src="logo-header.png" alt="Magari" style="height: 34px; width: auto;" onerror="this.style.display='none'; document.getElementById('header-text-fallback').style.display='block';">
                 <div id="header-text-fallback" class="brand-title" style="display:none;">MAGARI</div>
-                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.5.0</div>
+                <div class="brand-subtitle" style="background: rgba(255,255,255,0.2); font-weight:800;">🧪 DEV • v4.5.1</div>
             </div>
             <div class="page-badge" id="page-title">Ordini DEV</div>
         </div>
@@ -392,12 +401,16 @@
             <div class="content-list" id="stock-list"></div>
         </div>
 
-        <!-- 2B. PULIZIE & HACCP (V4.5.0) -->
+        <!-- 2B. PULIZIE & HACCP (V4.5.1) -->
         <div id="view-haccp" class="view-section">
             <div class="top-bar-container">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
                     <div style="font-size:15px; font-weight:800; color:#92400e;">🧼 Pulizie & HACCP</div>
-                    <button id="btn-filter-overdue-haccp" onclick="toggleOverdueHaccpFilter()" style="background:#dc2626; color:white; border:none; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">🚨 Solo Scadute</button>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button id="btn-admin-haccp-add-top" onclick="openHaccpTaskEditorModal()" style="display:none; background:#166534; color:white; border:none; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">+ Voce</button>
+                        <button id="btn-admin-haccp-reorder-top" onclick="openHaccpReorderModal()" style="display:none; background:#b45309; color:white; border:none; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">↕️ Ordine</button>
+                        <button id="btn-filter-overdue-haccp" onclick="toggleOverdueHaccpFilter()" style="background:#dc2626; color:white; border:none; padding:6px 10px; border-radius:8px; font-size:12px; font-weight:800; cursor:pointer;">🚨 Scadute</button>
+                    </div>
                 </div>
                 <div style="display:flex; gap:8px; width:100%;">
                     <select id="filter-haccp-area" class="filter-select" onchange="filterHaccpItems()">
@@ -421,7 +434,7 @@
             <div class="content-list" id="haccp-list"></div>
         </div>
 
-        <!-- 2C. RICETTE & PREPARAZIONI (V4.5.0) -->
+        <!-- 2C. RICETTE & PREPARAZIONI (V4.5.1) -->
         <div id="view-ricette" class="view-section">
             <div class="top-bar-container">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -547,20 +560,20 @@
         <!-- 7. FAQ & GUIDA RAPIDA -->
         <div id="view-faq" class="view-section">
             <div class="top-bar-container">
-                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.5.0)</div>
+                <div style="font-size:16px; font-weight:800; color:#b45309;">❓ Guida Rapida DEV Environment (v4.5.1)</div>
                 <div style="font-size:12px; color:var(--text-secondary);">Manuale operativo ed elenco funzionalità testate in DEV.</div>
             </div>
             <div class="content-list">
                 <div class="faq-item-box">
                     <div class="faq-question">📖 1. Ricette & Preparazioni con Moltiplicatore</div>
                     <div class="faq-answer">
-                        Tutte le 16 schede tecniche Magari sono condivise tra Vasastan e Östermalm. Apri una scheda e usa i pulsanti <b>×0.5 / ×1 / ×2 / ×3 / ×5</b> per ricalcolare al volo le grammature e spunta i passaggi durante la linea.
+                        Tutte le 16 schede tecniche Magari sono condivise tra Vasastan e Östermalm. Apri una scheda, usa i pulsanti <b>×0.5 / ×1 / ×2 / ×3 / ×5</b> e chiudila comodamente con la <b>✕</b> in alto a destra.
                     </div>
                 </div>
                 <div class="faq-item-box">
-                    <div class="faq-question">🧼 2. Pulizie & HACCP</div>
+                    <div class="faq-question">🧼 2. Pulizie & HACCP con Esito & Note</div>
                     <div class="faq-answer">
-                        Registra le pulizie giornaliere, settimanali e mensili per la sede attiva. Gli Admin possono riordinare la sequenza delle pulizie da <b>Impostazioni → ↕️ Riordina Pulizie</b>.
+                        Quando registri una pulizia puoi indicare se è stata <b>Eseguita</b> (aggiungendo note su prodotti/modalità) oppure <b>Non Eseguita</b> con il motivo. Gli Admin possono creare, modificare, eliminare e riordinare le attività.
                     </div>
                 </div>
                 <div class="faq-item-box">
@@ -598,17 +611,18 @@
                 <div class="page-lock-box"><div style="font-size: 32px; margin-bottom: 8px;">🔒</div><h3 style="margin-bottom: 6px;">Sezione Riservata Admin DEV</h3><p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">Effettua il Login con account Admin per accedere.</p><button class="btn-save" onclick="openAuthModal()">Accedi come Admin</button></div>
             </div>
             <div class="settings-card">
-                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.5.0)</h3>
+                <h3>⚙️ Gestione Impostazioni (DEV MODE v4.5.1)</h3>
 
-                <!-- GESTIONE PULIZIE & HACCP (V4.5.0) -->
+                <!-- GESTIONE PULIZIE & HACCP (V4.5.1) -->
                 <div style="background:#fff1f2; border:1px solid #fecdd3; padding:12px; border-radius:10px; margin-top:4px;">
                     <h4 style="font-size:14px; color:#9f1239; margin-bottom:4px;">🧼 Gestione Pulizie & HACCP (DEV)</h4>
-                    <div style="font-size:11px; color:#881337; margin-bottom:8px;">Configura attività condivise e l'ordine di visualizzazione per entrambe le sedi.</div>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                        <button onclick="addHaccpTaskPrompt()" class="btn-save" style="background:#166534; padding:7px 10px; font-size:12px;">+ Nuova Voce</button>
-                        <button onclick="seedDefaultHaccpTasks()" class="btn-save" style="background:#334155; padding:7px 10px; font-size:12px;">🔄 Carica Default</button>
+                    <div style="font-size:11px; color:#881337; margin-bottom:8px;">Aggiungi, modifica, elimina e riordina le attività condivise per entrambe le sedi.</div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+                        <button onclick="openHaccpTaskEditorModal()" class="btn-save" style="background:#166534; padding:7px 10px; font-size:12px;">+ Nuova Voce</button>
                         <button onclick="openHaccpReorderModal()" class="btn-save" style="background:#b45309; padding:7px 10px; font-size:12px;">↕️ Riordina Pulizie</button>
+                        <button onclick="seedDefaultHaccpTasks()" class="btn-save" style="background:#334155; padding:7px 10px; font-size:12px;">🔄 Carica 13 Default</button>
                     </div>
+                    <div id="admin-haccp-tasks-manage-list" style="display:flex; flex-direction:column; gap:6px; max-height:250px; overflow-y:auto; background:white; padding:8px; border-radius:8px; border:1px solid #fecdd3;"></div>
                 </div>
 
                 <!-- PUBBLICAZIONE AVVISO STAFF -->
@@ -645,7 +659,7 @@
 
         <!-- FOOTER FIRMA DEVELOPER -->
         <footer style="background: linear-gradient(135deg, #78350f, #451a03); color:#fffbe8; text-align:center; padding:16px 14px; font-size:11px; border-top:1px solid #92400e; margin-top:auto; width:100%; position:relative; z-index:80;">
-            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.5.0-DEV</span></div>
+            <div>&copy; 2026 <b>Magari Pizzeria DEV</b> - Versione <span style="background:rgba(255,255,255,0.15); padding:2px 6px; border-radius:4px; font-weight:bold;">v4.5.1-DEV</span></div>
             <div style="margin-top:6px; font-size:11px; color:#ffffff;">
                 Sviluppato da <span style="color:#ffffff; font-weight:bold; background:rgba(0,0,0,0.25); padding:2px 6px; border-radius:4px;">Nicolas Cappiello</span>
             </div>
@@ -653,18 +667,21 @@
 
     </div>
 
-    <!-- MODALE DETTAGLIO RICETTA & MOLTIPLICATORE (V4.5.0) -->
+    <!-- MODALE DETTAGLIO RICETTA & MOLTIPLICATORE CON CHIUSURA "✕" IN ALTO (V4.5.1) -->
     <div class="modal" id="recipe-detail-modal">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:10px;">
-            <div>
-                <span id="rm-line-badge" class="recipe-line-badge">LINEA</span>
-                <h3 id="rm-title" style="font-size:17px; color:#1c1917; margin-top:4px;">Titolo Preparazione</h3>
-                <div id="rm-sub-meta" style="font-size:11px; color:#78350f; margin-top:2px;"></div>
+        <div class="recipe-sticky-top">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div style="min-width:0; flex:1;">
+                    <span id="rm-line-badge" class="recipe-line-badge">LINEA</span>
+                    <h3 id="rm-title" style="font-size:16px; color:#1c1917; margin-top:4px; line-height:1.25;">Titolo Preparazione</h3>
+                </div>
+                <div class="no-print" style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
+                    <button id="rm-edit-btn" onclick="editActiveRecipe()" style="display:none; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:8px; padding:6px 8px; font-size:11px; font-weight:bold; cursor:pointer;">✏️</button>
+                    <button onclick="window.print()" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:6px 8px; font-size:12px; cursor:pointer;">🖨️</button>
+                    <button onclick="closeRecipeDetailModal()" aria-label="Chiudi Scheda" class="modal-close-x">✕</button>
+                </div>
             </div>
-            <div class="no-print" style="display:flex; gap:5px;">
-                <button id="rm-edit-btn" onclick="editActiveRecipe()" style="display:none; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:6px; padding:5px 8px; font-size:11px; font-weight:bold; cursor:pointer;">✏️ Modifica</button>
-                <button onclick="window.print()" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:6px; padding:5px 8px; font-size:12px; cursor:pointer;">🖨️</button>
-            </div>
+            <div id="rm-sub-meta" style="font-size:11px; color:#78350f; margin-top:4px;"></div>
         </div>
         <div id="rm-haccp-box" style="background:#fffbeb; border-left:4px solid #f59e0b; padding:8px 10px; border-radius:6px; font-size:11px; color:#78350f; margin-bottom:10px; line-height:1.35;"></div>
         <div class="multiplier-bar no-print">
@@ -683,12 +700,14 @@
         </table>
         <div style="font-size:13px; font-weight:800; color:#92400e; margin-bottom:6px;">👨‍🍳 Procedimento (tocca per spuntare)</div>
         <div id="rm-steps-list"></div>
-        <div class="modal-actions no-print"><button class="btn-cancel" onclick="closeRecipeDetailModal()" style="width:100%;">Chiudi Scheda</button></div>
     </div>
 
-    <!-- MODALE EDITOR RICETTA ADMIN (V4.5.0) -->
+    <!-- MODALE EDITOR RICETTA ADMIN -->
     <div class="modal" id="recipe-editor-modal">
-        <div class="modal-title" id="re-editor-title">✏️ Scheda Tecnica (Admin DEV)</div>
+        <div class="modal-title">
+            <span id="re-editor-title">✏️ Scheda Tecnica (Admin DEV)</span>
+            <button onclick="closeRecipeEditorModal()" class="modal-close-x">✕</button>
+        </div>
         <input type="hidden" id="re-id">
         <div class="form-group"><label>Nome Preparazione *</label><input type="text" id="re-title" class="form-control"></div>
         <div style="display:flex; gap:8px;">
@@ -728,10 +747,79 @@
         </div>
     </div>
 
-    <!-- MODALE RIORDINA PULIZIE HACCP (V4.5.0) -->
+    <!-- MODALE REGISTRAZIONE CHECK PULIZIA / CONTROLLO HACCP (ESEGUITA / NON ESEGUITA + NOTE) -->
+    <div class="modal" id="haccp-check-modal">
+        <div class="modal-title">
+            <span>🧼 Registra Controllo HACCP</span>
+            <button onclick="closeHaccpCheckModal()" class="modal-close-x">✕</button>
+        </div>
+        <input type="hidden" id="hc-task-id">
+        <div id="hc-task-title-display" style="font-size:14px; font-weight:800; color:#1c1917; margin-bottom:4px;"></div>
+        <div id="hc-task-instructions-display" style="font-size:12px; color:#78350f; background:#fefbf3; border:1px solid #f3e8d2; padding:8px; border-radius:8px; margin-bottom:10px; display:none;"></div>
+        <div class="form-group">
+            <label>Esito dell'attività *</label>
+            <select id="hc-outcome-select" class="form-control" onchange="toggleHaccpOutcomeFields()" style="font-weight:700;">
+                <option value="done">✅ Eseguita regolarmente</option>
+                <option value="skipped">⚠️ Non Eseguita (indica motivo)</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label id="hc-note-label">Dettagli / Come è stata eseguita (prodotti, temperature, note):</label>
+            <textarea id="hc-note-input" class="form-control" rows="3" placeholder="es. Sgrassato con prodotto alimentare, risciacquato e sanificato..."></textarea>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-cancel" onclick="closeHaccpCheckModal()">Annulla</button>
+            <button id="hc-submit-btn" class="btn-save" style="background:#166534;" onclick="submitHaccpCheckLog()">💾 Registra Controllo</button>
+        </div>
+    </div>
+
+    <!-- MODALE ADMIN: CREA / MODIFICA VOCE PULIZIE & HACCP -->
+    <div class="modal" id="haccp-task-editor-modal">
+        <div class="modal-title">
+            <span id="hte-modal-title">🧼 Voce Pulizie & HACCP</span>
+            <button onclick="closeHaccpTaskEditorModal()" class="modal-close-x">✕</button>
+        </div>
+        <input type="hidden" id="hte-id">
+        <div class="form-group"><label>Nome Attività / Controllo *</label><input type="text" id="hte-title" class="form-control" placeholder="es. Sanificazione affettatrice e controllo lama"></div>
+        <div style="display:flex; gap:8px;">
+            <div class="form-group" style="flex:1;">
+                <label>Zona</label>
+                <select id="hte-area" class="form-control">
+                    <option value="Forno & Banco">🔥 Forno & Banco</option>
+                    <option value="Cucina & Friggitrice">🍳 Cucina & Friggitrice</option>
+                    <option value="Frigoriferi & Celle">❄️ Frigoriferi & Celle</option>
+                    <option value="Sala & Bagni">🧹 Sala & Bagni</option>
+                </select>
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>Frequenza</label>
+                <select id="hte-freq" class="form-control">
+                    <option value="Giornaliera">Giornaliera (24h)</option>
+                    <option value="Settimanale">Settimanale (7 gg)</option>
+                    <option value="Mensile">Mensile (30 gg)</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Istruzioni Operative / Prodotto consigliato (Opzionale)</label>
+            <textarea id="hte-instructions" class="form-control" rows="2" placeholder="es. Usare detergente sgrassante HACCP, risciacquare e asciugare con carta monouso"></textarea>
+        </div>
+        <div class="modal-actions" style="justify-content:space-between;">
+            <button id="hte-delete-btn" class="btn-danger" style="display:none;" onclick="deleteHaccpTaskFromEditor()">🗑️ Elimina</button>
+            <div style="display:flex; gap:8px; margin-left:auto;">
+                <button class="btn-cancel" onclick="closeHaccpTaskEditorModal()">Annulla</button>
+                <button class="btn-save" style="background:#166534;" onclick="saveHaccpTaskFromEditor()">💾 Salva Voce</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE RIORDINA PULIZIE HACCP -->
     <div class="modal" id="haccp-reorder-modal">
-        <div class="modal-title">↕️ Ordine Pulizie & HACCP (Entrambe le Sedi)</div>
-        <div id="haccp-reorder-list" style="max-height:55vh; overflow-y:auto;"></div>
+        <div class="modal-title">
+            <span>↕️ Ordine Pulizie & HACCP</span>
+            <button onclick="closeHaccpReorderModal()" class="modal-close-x">✕</button>
+        </div>
+        <div id="haccp-reorder-list" style="max-height:55dvh; overflow-y:auto;"></div>
         <div class="modal-actions">
             <button class="btn-cancel" onclick="closeHaccpReorderModal()">Annulla</button>
             <button class="btn-save" style="background:#166534;" onclick="saveHaccpOrder()">💾 Salva Ordine</button>
@@ -740,7 +828,10 @@
 
     <!-- MODALI UTILITY ORIGINALI -->
     <div class="modal" id="user-edit-modal">
-        <div class="modal-title" id="user-modal-title">👤 Operatore DEV</div>
+        <div class="modal-title">
+            <span id="user-modal-title">👤 Operatore DEV</span>
+            <button onclick="closeUserModal()" class="modal-close-x">✕</button>
+        </div>
         <input type="hidden" id="edit-user-uid">
         <div class="form-group"><label>Nome e Cognome</label><input type="text" id="user-field-name" class="form-control" placeholder="es. Tester Marco"></div>
         <div class="form-group"><label>Email</label><input type="email" id="user-field-email" class="form-control" placeholder="es. test@magaripizza.com"></div>
@@ -759,7 +850,10 @@
 
     <!-- MODALE AUTHENTICATION -->
     <div class="modal" id="auth-modal">
-        <div class="modal-title" id="auth-modal-title" style="text-align:center;">🔑 Login - Magari DEV v4.5.0</div>
+        <div class="modal-title">
+            <span id="auth-modal-title">🔑 Login - Magari DEV v4.5.1</span>
+            <button onclick="closeAuthModal()" class="modal-close-x">✕</button>
+        </div>
         <div style="display:flex; justify-content:center; gap:10px; margin-bottom:12px;">
             <button id="tab-btn-login" onclick="switchAuthTab('login')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #b45309; background:#b45309; color:white;">Login</button>
             <button id="tab-btn-register" onclick="switchAuthTab('register')" style="flex:1; padding:6px; border-radius:6px; font-weight:bold; border:1px solid #cbd5e1; background:#f1f5f9; color:#334155;">Nuovo Account DEV</button>
@@ -798,12 +892,13 @@
             </div>
             <button class="btn-save" onclick="handleRegisterSubmit()" style="width:100%; padding:10px; background: linear-gradient(135deg, #166534, #14532d); margin-top:4px;">Crea Account DEV</button>
         </div>
-
-        <div class="modal-actions" style="margin-top:12px;"><button class="btn-cancel" onclick="closeAuthModal()" style="width:100%;">Annulla</button></div>
     </div>
 
     <div class="modal" id="verify-delivery-modal" style="max-width: 520px;">
-        <div class="modal-title">✍️ Verifica Consegna & Storno (DEV)</div>
+        <div class="modal-title">
+            <span>✍️ Verifica Consegna & Storno (DEV)</span>
+            <button onclick="closeVerifyDeliveryModal()" class="modal-close-x">✕</button>
+        </div>
         <div style="font-size: 13px; color: #555; margin-bottom: 10px;">Inserisci le quantità effettivamente ricevute per accreditarle in giacenza DEV.</div>
         <div id="verify-items-checklist-container" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; margin-bottom:12px; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;"></div>
         <div class="form-group"><label style="font-weight:bold; color:#b45309;">📝 Note / Messaggio (Opzionale):</label><input type="text" id="verify-note-input" class="form-control" placeholder="es. Prova verifica..."></div>
@@ -811,19 +906,27 @@
     </div>
 
     <div class="modal" id="export-excel-modal">
-        <div class="modal-title">📊 Export Inventory (English Excel - DEV)</div>
+        <div class="modal-title">
+            <span>📊 Export Inventory (English Excel - DEV)</span>
+            <button onclick="closeExportExcelModal()" class="modal-close-x">✕</button>
+        </div>
         <div class="form-group"><label>Tipologia Report:</label><select id="export-type-select" class="form-control"><option value="food">🍕 Food & Supplies</option><option value="alcohol">🍷 Alcohol & Beverages (Bottiglie & Litri)</option><option value="all">📦 Full Inventory (Entrambi i Fogli)</option></select></div>
         <div class="modal-actions"><button class="btn-cancel" onclick="closeExportExcelModal()">Annulla</button><button class="btn-save" style="background-color: var(--excel-green);" onclick="generateAndExportExcel()">Download Excel</button></div>
     </div>
 
     <div class="modal" id="summary-modal">
-        <div class="modal-title">📋 Riepilogo Ordine Generato (DEV)</div>
+        <div class="modal-title">
+            <span>📋 Riepilogo Ordine Generato (DEV)</span>
+            <button onclick="closeSummaryModal()" class="modal-close-x">✕</button>
+        </div>
         <div id="summary-content"></div>
-        <div class="modal-actions" style="margin-top:14px;"><button class="btn-cancel" onclick="closeSummaryModal()">Chiudi</button></div>
     </div>
 
     <div class="modal" id="add-modal">
-        <div class="modal-title" id="item-modal-title">Prodotto DEV</div>
+        <div class="modal-title">
+            <span id="item-modal-title">Prodotto DEV</span>
+            <button onclick="closeAddModal()" class="modal-close-x">✕</button>
+        </div>
         <input type="hidden" id="edit-item-id">
         <div class="form-group"><label>Nome</label><input type="text" id="new-name" class="form-control"></div>
         <div class="form-group"><label>Categoria</label><select id="new-category-select" class="form-control"><option value="Latticini">🧀 Latticini</option><option value="Farine & Secco">🌾 Farine & Secco</option><option value="Conserve & Pomodoro">🍅 Conserve & Pomodoro</option><option value="Salumi & Carni">🥩 Salumi & Carni</option><option value="Alcolici">🍷 Alcolici</option><option value="Bevande">🥤 Bevande</option><option value="Surgelati">❄️ Surgelati</option><option value="Ortofrutta">🥗 Ortofrutta</option><option value="Pulizia & Monouso">🧹 Pulizia & Monouso</option><option value="Altro">📦 Altro</option></select></div>
@@ -851,7 +954,10 @@
     </div>
 
     <div class="modal" id="add-supplier-modal">
-        <div class="modal-title" id="supplier-modal-title">Fornitore DEV</div>
+        <div class="modal-title">
+            <span id="supplier-modal-title">Fornitore DEV</span>
+            <button onclick="closeAddSupplierModal()" class="modal-close-x">✕</button>
+        </div>
         <input type="hidden" id="edit-supplier-id">
         <input type="hidden" id="supp-color-val" value="#0288d1">
         <div class="form-group"><label>Nome Fornitore</label><input type="text" id="supp-name" class="form-control"></div>
@@ -1119,7 +1225,10 @@
                 else if (sec === 'storico') filterHistoryItems();
                 else if (sec === 'magazzino') filterItems();
                 else if (sec === 'fornitori') filterSuppliers();
-                else if (sec === 'impostazioni') updateBugBadgesAndAdminList();
+                else if (sec === 'impostazioni') {
+                    updateBugBadgesAndAdminList();
+                    renderAdminHaccpManageList();
+                }
             } catch(e) {}
         };
 
@@ -1161,6 +1270,7 @@
 
             if (sec === 'impostazioni' && isAdmin) {
                 window.loadUsersListForAdmin();
+                window.renderAdminHaccpManageList();
             }
         };
 
@@ -1272,6 +1382,8 @@
             const opBugInput = document.getElementById('bug-operator-input');
             const btnDeleteNotice = document.getElementById('btn-delete-notice');
             const adminRecipesToolbar = document.getElementById('admin-recipes-toolbar');
+            const btnHaccpAddTop = document.getElementById('btn-admin-haccp-add-top');
+            const btnHaccpReorderTop = document.getElementById('btn-admin-haccp-reorder-top');
 
             if (window.currentUserProfile) {
                 const isAdmin = window.currentUserProfile.role === 'admin';
@@ -1281,6 +1393,8 @@
                 if (authBtn) { authBtn.innerText = '🚪 Logout DEV'; authBtn.style.background = 'linear-gradient(135deg, #dc2626, #b91c1c)'; authBtn.onclick = window.handleLogoutSubmit; }
                 if (btnDeleteNotice) btnDeleteNotice.style.display = isAdmin ? 'inline-block' : 'none';
                 if (adminRecipesToolbar) adminRecipesToolbar.style.display = isAdmin ? 'flex' : 'none';
+                if (btnHaccpAddTop) btnHaccpAddTop.style.display = isAdmin ? 'inline-block' : 'none';
+                if (btnHaccpReorderTop) btnHaccpReorderTop.style.display = isAdmin ? 'inline-block' : 'none';
                 
                 const opText = window.currentUserProfile.name;
                 if (opOrderInput) opOrderInput.value = opText;
@@ -1296,6 +1410,8 @@
                 if (authBtn) { authBtn.innerText = '🔑 Accedi / Registrati'; authBtn.style.background = 'linear-gradient(135deg, #2563eb, #1d4ed8)'; authBtn.onclick = window.openAuthModal; }
                 if (btnDeleteNotice) btnDeleteNotice.style.display = 'none';
                 if (adminRecipesToolbar) adminRecipesToolbar.style.display = 'none';
+                if (btnHaccpAddTop) btnHaccpAddTop.style.display = 'none';
+                if (btnHaccpReorderTop) btnHaccpReorderTop.style.display = 'none';
                 
                 if (opOrderInput) opOrderInput.value = '👁 Nessun Operatore DEV';
                 if (opStockInput) opStockInput.value = '👁 Nessun Operatore DEV';
@@ -2911,7 +3027,7 @@
         };
 
         // ====================================================================
-        // [SEZIONE 14: RICETTE & PREPARAZIONI (V4.5.0 - FIX UNIONE FIRESTORE)]
+        // [SEZIONE 14: RICETTE & PREPARAZIONI (V4.5.1 - FIX UNIONE FIRESTORE)]
         // ====================================================================
         window.defaultMagariRecipes = [
             {
@@ -3304,8 +3420,6 @@
         window.activeRecipeObj = null;
         window.activeRecipeMultiplier = 1;
 
-        // FIX DEFINITIVO: Unisce le ricette modificate su Firestore con le 16 base
-        // così quando modifichi 1 scheda, le altre 15 NON scompaiono!
         onSnapshot(collection(db, "recipes"), (snapshot) => {
             const mergedMap = new Map();
             window.defaultMagariRecipes.forEach(r => mergedMap.set(r.id, r));
@@ -3386,7 +3500,9 @@
             document.getElementById('rm-edit-btn').style.display = isAdmin ? 'inline-block' : 'none';
 
             window.renderRecipeDetailBody();
-            document.getElementById('recipe-detail-modal').classList.add('active');
+            const modalEl = document.getElementById('recipe-detail-modal');
+            modalEl.scrollTop = 0;
+            modalEl.classList.add('active');
             document.getElementById('overlay').classList.add('active');
         };
 
@@ -3515,22 +3631,22 @@
         };
 
         // ====================================================================
-        // [SEZIONE 15: PULIZIE & HACCP + RIORDINO ADMIN (V4.5.0)]
+        // [SEZIONE 15: PULIZIE & HACCP - ORDINE PERSISTENTE, CRUD & CHECK CON ESITO]
         // ====================================================================
         window.defaultHaccpTasks = [
-            { id: "h1", order: 1, area: "Forno & Banco", title: "Pulizia piano forno refrattario e spazzolatura bocca", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h2", order: 2, area: "Forno & Banco", title: "Sanificazione banco stesura marmo/acciaio e spatole", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h3", order: 3, area: "Forno & Banco", title: "Pulizia linea condimenti refrigerata e guarnizioni", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h4", order: 4, area: "Cucina & Friggitrice", title: "Filtraggio olio friggitrice e pulizia cestelli", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h5", order: 5, area: "Cucina & Friggitrice", title: "Sanificazione affettatrice e controllo lama", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h6", order: 6, area: "Cucina & Friggitrice", title: "Lavaggio lavelli, piani inox e sgrassaggio fuochi", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h7", order: 7, area: "Sala & Bagni", title: "Pulizia e sanificazione servizi igienici clienti e staff", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h8", order: 8, area: "Sala & Bagni", title: "Lavaggio pavimenti cucina, linea e sala", freq: "Giornaliera", daysInterval: 1 },
-            { id: "h9", order: 9, area: "Frigoriferi & Celle", title: "Controllo scadenze etichette HACCP e rotazione FIFO", freq: "Settimanale", daysInterval: 7 },
-            { id: "h10", order: 10, area: "Frigoriferi & Celle", title: "Sanificazione ripiani interni frigoriferi positivi (+2/+4°C)", freq: "Settimanale", daysInterval: 7 },
-            { id: "h11", order: 11, area: "Cucina & Friggitrice", title: "Cambio completo olio friggitrice e lavaggio vasca", freq: "Settimanale", daysInterval: 7 },
-            { id: "h12", order: 12, area: "Cucina & Friggitrice", title: "Sgrassaggio filtri cappa aspirazione", freq: "Mensile", daysInterval: 30 },
-            { id: "h13", order: 13, area: "Frigoriferi & Celle", title: "Sbrinamento e pulizia profonda congelatore (-18°C)", freq: "Mensile", daysInterval: 30 }
+            { id: "h1", order: 1, area: "Forno & Banco", title: "Pulizia piano forno refrattario e spazzolatura bocca", freq: "Giornaliera", daysInterval: 1, instructions: "A forno tiepido spazzolare accuratamente la platea e rimuovere residui di farina bruciata." },
+            { id: "h2", order: 2, area: "Forno & Banco", title: "Sanificazione banco stesura marmo/acciaio e spatole", freq: "Giornaliera", daysInterval: 1, instructions: "Rimuovere residui di impasto, lavare con detergente alimentare e sanificare." },
+            { id: "h3", order: 3, area: "Forno & Banco", title: "Pulizia linea condimenti refrigerata e guarnizioni", freq: "Giornaliera", daysInterval: 1, instructions: "Coprire o riporre le vaschette GN in frigo, pulire piano e guarnizioni sportelli." },
+            { id: "h4", order: 4, area: "Cucina & Friggitrice", title: "Filtraggio olio friggitrice e pulizia cestelli", freq: "Giornaliera", daysInterval: 1, instructions: "Filtrare l'olio a freddo/tiepido, controllare punto di fumo e lavare cestelli." },
+            { id: "h5", order: 5, area: "Cucina & Friggitrice", title: "Sanificazione affettatrice e controllo lama", freq: "Giornaliera", daysInterval: 1, instructions: "Staccare la spina, sgrassare paralama e piatto, sanificare con prodotto idoneo." },
+            { id: "h6", order: 6, area: "Cucina & Friggitrice", title: "Lavaggio lavelli, piani inox e sgrassaggio fuochi", freq: "Giornaliera", daysInterval: 1, instructions: "Sgrassare fornelli, paraspruzzi e lavelli inox a fine servizio." },
+            { id: "h7", order: 7, area: "Sala & Bagni", title: "Pulizia e sanificazione servizi igienici clienti e staff", freq: "Giornaliera", daysInterval: 1, instructions: "Sanificare sanitari, rubinetteria, maniglie e ripristinare sapone e carta." },
+            { id: "h8", order: 8, area: "Sala & Bagni", title: "Lavaggio pavimenti cucina, linea e sala", freq: "Giornaliera", daysInterval: 1, instructions: "Spazzare e lavare con detergente igienizzante per pavimenti." },
+            { id: "h9", order: 9, area: "Frigoriferi & Celle", title: "Controllo scadenze etichette HACCP e rotazione FIFO", freq: "Settimanale", daysInterval: 7, instructions: "Verificare tutte le etichette data produzione/scadenza ed eliminare eventuali scaduti." },
+            { id: "h10", order: 10, area: "Frigoriferi & Celle", title: "Sanificazione ripiani interni frigoriferi positivi (+2/+4°C)", freq: "Settimanale", daysInterval: 7, instructions: "Svuotare un ripiano alla volta, lavare e sanificare ripiani, pareti e canaline." },
+            { id: "h11", order: 11, area: "Cucina & Friggitrice", title: "Cambio completo olio friggitrice e lavaggio vasca", freq: "Settimanale", daysInterval: 7, instructions: "Svuotare olio esausto nell'apposito fusto, sgrassare vasca, risciacquare e asciugare." },
+            { id: "h12", order: 12, area: "Cucina & Friggitrice", title: "Sgrassaggio filtri cappa aspirazione", freq: "Mensile", daysInterval: 30, instructions: "Smontare i filtri a labirinto, sgrassare in lavastoviglie/ammollo e asciugare." },
+            { id: "h13", order: 13, area: "Frigoriferi & Celle", title: "Sbrinamento e pulizia profonda congelatore (-18°C)", freq: "Mensile", daysInterval: 30, instructions: "Rimuovere brina in eccesso, pulire guarnizioni e verificare temperatura -18°C." }
         ];
 
         window.haccpTasksData = [...window.defaultHaccpTasks];
@@ -3540,37 +3656,53 @@
 
         onSnapshot(collection(db, "haccpTasks"), (snap) => {
             if (!snap.empty) {
-                window.haccpTasksData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                window.haccpTasksData = snap.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .filter(t => t.deleted !== true);
             } else {
                 window.haccpTasksData = [...window.defaultHaccpTasks];
             }
-            window.haccpTasksData.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+            window.haccpTasksData.sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
             window.filterHaccpItems();
+            window.renderAdminHaccpManageList();
         }, () => {});
 
-        onSnapshot(query(collection(db, "haccpLogs"), orderBy("timestampMs", "desc"), limit(200)), (snap) => {
+        onSnapshot(query(collection(db, "haccpLogs"), orderBy("timestampMs", "desc"), limit(250)), (snap) => {
             window.haccpLogsData = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             window.filterHaccpItems();
         }, () => {});
 
         window.getHaccpTaskStatus = function(task) {
             const locKey = window.getLocationKey();
-            const logs = window.haccpLogsData.filter(l => l.taskId === task.id && l.location === locKey);
-            if (!logs.length) return { overdue: true, lastStr: 'Mai eseguita' };
-            const last = logs[0];
-            const ms = last.timestampMs || 0;
+            const taskLogs = window.haccpLogsData.filter(l => l.taskId === task.id && l.location === locKey);
+            const doneLogs = taskLogs.filter(l => (l.outcome || 'done') === 'done');
+            const latestAny = taskLogs[0] || null;
+            const latestDone = doneLogs[0] || null;
+
+            if (!latestDone) {
+                return {
+                    overdue: true,
+                    lastDoneStr: 'Mai eseguita',
+                    latestLog: latestAny
+                };
+            }
+            const ms = latestDone.timestampMs || 0;
             const diffHours = (Date.now() - ms) / (1000 * 60 * 60);
             const limitHours = (task.daysInterval || 1) * 24;
             return {
                 overdue: diffHours > limitHours,
-                lastStr: `${last.dateDisplay || ''} (${last.user || 'Staff'})`
+                lastDoneStr: `${latestDone.dateDisplay || ''} (${latestDone.user || 'Staff'})`,
+                latestLog: latestAny
             };
         };
 
         window.toggleOverdueHaccpFilter = function() {
             window.onlyOverdueHaccp = !window.onlyOverdueHaccp;
             const btn = document.getElementById('btn-filter-overdue-haccp');
-            if (btn) btn.style.opacity = window.onlyOverdueHaccp ? '1' : '0.85';
+            if (btn) {
+                btn.style.background = window.onlyOverdueHaccp ? '#7f1d1d' : '#dc2626';
+                btn.innerText = window.onlyOverdueHaccp ? '📋 Tutte' : '🚨 Scadute';
+            }
             window.filterHaccpItems();
         };
 
@@ -3579,9 +3711,12 @@
             const areaF = document.getElementById('filter-haccp-area')?.value || '';
             const freqF = document.getElementById('filter-haccp-freq')?.value || '';
             const q = (document.getElementById('search-haccp-input')?.value || '').toLowerCase().trim();
+            const isAdmin = window.currentUserProfile && window.currentUserProfile.role === 'admin';
 
             let overdueCount = 0;
-            const visible = window.haccpTasksData.filter(t => {
+            const sortedTasks = [...window.haccpTasksData].sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
+
+            const visible = sortedTasks.filter(t => {
                 const st = window.getHaccpTaskStatus(t);
                 if (st.overdue) overdueCount++;
                 if (window.onlyOverdueHaccp && !st.overdue) return false;
@@ -3606,60 +3741,233 @@
 
             visible.forEach(t => {
                 const st = window.getHaccpTaskStatus(t);
+                const latest = st.latestLog;
+                let logDetailHtml = '';
+                if (latest) {
+                    const isSkipped = (latest.outcome === 'skipped');
+                    const notePart = latest.note ? `<br>📝 <i>"${latest.note}"</i>` : '';
+                    logDetailHtml = isSkipped
+                        ? `<div class="haccp-log-pill skipped">⚠️ <b>Non eseguita</b> il ${latest.dateDisplay} (${latest.user || 'Staff'})${notePart}</div>`
+                        : `<div class="haccp-log-pill done">✅ <b>Eseguita</b> il ${latest.dateDisplay} (${latest.user || 'Staff'})${notePart}</div>`;
+                } else {
+                    logDetailHtml = `<div class="item-subtext">🕒 Ultimo controllo: <b>Mai eseguita</b></div>`;
+                }
+
+                const instrHtml = t.instructions ? `<div style="font-size:11px; color:#57534e; margin-top:2px;">ℹ️ ${t.instructions}</div>` : '';
+
                 c.innerHTML += `
                     <div class="card-item" style="border-left: 4px solid ${st.overdue ? '#dc2626' : '#166534'};">
                         <div class="item-name-box" style="border-left-color:${st.overdue ? '#dc2626' : '#166534'};">
-                            <div style="font-size:11px; font-weight:800; color:#92400e;">${t.area} • ${t.freq}</div>
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                                <span style="font-size:11px; font-weight:800; color:#92400e;">#${t.order || '-'} • ${t.area} • ${t.freq}</span>
+                                ${isAdmin ? `<button onclick="openHaccpTaskEditorModal('${t.id}')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:bold; cursor:pointer;">✏️ Modifica</button>` : ''}
+                            </div>
                             <div class="item-name" style="font-size:15px; margin-top:2px;"><span>${t.title}</span></div>
-                            <div class="item-subtext">🕒 Ultimo controllo: <b>${st.lastStr}</b></div>
+                            ${instrHtml}
+                            ${logDetailHtml}
                         </div>
                         <div style="display:flex; justify-content:flex-end;">
-                            <button class="btn-save" style="background:${st.overdue ? '#dc2626' : '#166534'}; padding:7px 12px; font-size:12px;" onclick="completeHaccpTask('${t.id}')">
-                                ${st.overdue ? '⚠️ Segna Eseguita' : '✅ Eseguita'}
+                            <button class="btn-save" style="background:${st.overdue ? '#dc2626' : '#166534'}; padding:8px 12px; font-size:12px;" onclick="openHaccpCheckModal('${t.id}')">
+                                ${st.overdue ? '✍️ Registra Controllo' : '🔄 Aggiorna Controllo'}
                             </button>
                         </div>
                     </div>`;
             });
         };
 
-        window.completeHaccpTask = async function(taskId) {
+        window.openHaccpCheckModal = function(taskId) {
             if (!window.checkAuthGuard()) return;
+            const t = window.haccpTasksData.find(x => x.id === taskId);
+            if (!t) return;
+            window.closeAll();
+            document.getElementById('hc-task-id').value = t.id;
+            document.getElementById('hc-task-title-display').innerText = `${t.area} • ${t.title}`;
+            const instrBox = document.getElementById('hc-task-instructions-display');
+            if (t.instructions) {
+                instrBox.innerText = `ℹ️ Procedura: ${t.instructions}`;
+                instrBox.style.display = 'block';
+            } else {
+                instrBox.style.display = 'none';
+            }
+            document.getElementById('hc-outcome-select').value = 'done';
+            document.getElementById('hc-note-input').value = '';
+            window.toggleHaccpOutcomeFields();
+
+            document.getElementById('haccp-check-modal').classList.add('active');
+            document.getElementById('overlay').classList.add('active');
+        };
+
+        window.toggleHaccpOutcomeFields = function() {
+            const outcome = document.getElementById('hc-outcome-select').value;
+            const lbl = document.getElementById('hc-note-label');
+            const inp = document.getElementById('hc-note-input');
+            const btn = document.getElementById('hc-submit-btn');
+            if (outcome === 'skipped') {
+                lbl.innerText = 'Motivo mancata esecuzione (obbligatorio) *:';
+                inp.placeholder = 'es. Locale chiuso, attrezzatura non utilizzata oggi, prodotto esaurito...';
+                btn.style.background = '#ea580c';
+                btn.innerText = '⚠️ Registra Non Eseguita';
+            } else {
+                lbl.innerText = 'Come è stata eseguita / Note operative (opzionale):';
+                inp.placeholder = 'es. Sgrassato e sanificato con prodotto HACCP, temperatura ok...';
+                btn.style.background = '#166534';
+                btn.innerText = '✅ Conferma Esecuzione';
+            }
+        };
+
+        window.closeHaccpCheckModal = () => {
+            document.getElementById('haccp-check-modal').classList.remove('active');
+            document.getElementById('overlay').classList.remove('active');
+        };
+
+        window.submitHaccpCheckLog = async function() {
+            if (!window.checkAuthGuard()) return;
+            const taskId = document.getElementById('hc-task-id').value;
+            const outcome = document.getElementById('hc-outcome-select').value;
+            const note = document.getElementById('hc-note-input').value.trim();
+
+            if (outcome === 'skipped' && !note) {
+                return window.showAlert("⚠️ Inserisci il motivo per cui l'attività non è stata eseguita.");
+            }
+
             const nowStr = new Date().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
             await addDoc(collection(db, "haccpLogs"), {
                 taskId,
+                outcome,
+                note,
                 location: window.getLocationKey(),
                 user: window.currentUserProfile.name,
                 dateDisplay: nowStr,
                 timestampMs: Date.now()
             });
-            window.showAlert("✅ Pulizia registrata nel registro HACCP!");
+            window.closeHaccpCheckModal();
+            window.showAlert(outcome === 'skipped' ? "⚠️ Mancata esecuzione registrata nel registro HACCP!" : "✅ Controllo pulizia registrato!");
+        };
+
+        // CRUD ADMIN VOCI PULIZIE & HACCP
+        window.renderAdminHaccpManageList = function() {
+            const box = document.getElementById('admin-haccp-tasks-manage-list');
+            if (!box) return;
+            const sorted = [...window.haccpTasksData].sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
+            if (!sorted.length) {
+                box.innerHTML = '<div style="font-size:12px; color:#666; text-align:center; padding:8px;">Nessuna voce HACCP configurata.</div>';
+                return;
+            }
+            box.innerHTML = sorted.map((t, idx) => `
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; border:1px solid #e2e8f0; border-radius:6px; padding:6px 8px; background:#fafafa;">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:12px; font-weight:700; color:#1e293b;"><b style="color:#b45309;">#${idx + 1}</b> ${t.title}</div>
+                        <div style="font-size:10px; color:#64748b;">${t.area} • ${t.freq}</div>
+                    </div>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                        <button onclick="openHaccpTaskEditorModal('${t.id}')" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:5px; padding:3px 7px; font-size:11px; font-weight:bold; cursor:pointer;">✏️</button>
+                        <button onclick="deleteHaccpTaskById('${t.id}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:5px; padding:3px 7px; font-size:11px; font-weight:bold; cursor:pointer;">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        };
+
+        window.openHaccpTaskEditorModal = function(taskId = null) {
+            if (!window.checkAuthGuard()) return;
+            if (!window.currentUserProfile || window.currentUserProfile.role !== 'admin') {
+                return window.showAlert("🔒 Solo gli Admin possono modificare le voci HACCP.");
+            }
+            window.closeAll();
+            const existing = taskId ? window.haccpTasksData.find(x => x.id === taskId) : null;
+            document.getElementById('hte-id').value = existing ? existing.id : '';
+            document.getElementById('hte-modal-title').innerText = existing ? '✏️ Modifica Voce HACCP' : '➕ Nuova Voce Pulizie & HACCP';
+            document.getElementById('hte-title').value = existing ? existing.title : '';
+            document.getElementById('hte-area').value = existing ? existing.area : 'Forno & Banco';
+            document.getElementById('hte-freq').value = existing ? existing.freq : 'Giornaliera';
+            document.getElementById('hte-instructions').value = existing ? (existing.instructions || '') : '';
+            document.getElementById('hte-delete-btn').style.display = existing ? 'inline-block' : 'none';
+
+            document.getElementById('haccp-task-editor-modal').classList.add('active');
+            document.getElementById('overlay').classList.add('active');
+        };
+
+        window.closeHaccpTaskEditorModal = () => {
+            document.getElementById('haccp-task-editor-modal').classList.remove('active');
+            document.getElementById('overlay').classList.remove('active');
+        };
+
+        window.saveHaccpTaskFromEditor = async function() {
+            if (!window.checkAuthGuard()) return;
+            const existingId = document.getElementById('hte-id').value.trim();
+            const title = document.getElementById('hte-title').value.trim();
+            if (!title) return window.showAlert("⚠️ Inserisci il nome dell'attività.");
+
+            const area = document.getElementById('hte-area').value;
+            const freq = document.getElementById('hte-freq').value;
+            const instructions = document.getElementById('hte-instructions').value.trim();
+            const daysInterval = freq === 'Mensile' ? 30 : (freq === 'Settimanale' ? 7 : 1);
+
+            const batch = writeBatch(db);
+            // Assicura che eventuali voci default non ancora scritte su Firestore vengano materializzate con il loro ordine
+            window.haccpTasksData.forEach((t, idx) => {
+                if (t.id !== existingId) {
+                    batch.set(doc(db, "haccpTasks", t.id), { ...t, order: t.order ?? (idx + 1), deleted: false }, { merge: true });
+                }
+            });
+
+            if (existingId) {
+                const oldObj = window.haccpTasksData.find(x => x.id === existingId);
+                batch.set(doc(db, "haccpTasks", existingId), {
+                    id: existingId,
+                    title,
+                    area,
+                    freq,
+                    daysInterval,
+                    instructions,
+                    order: oldObj?.order ?? (window.haccpTasksData.length + 1),
+                    deleted: false
+                }, { merge: true });
+            } else {
+                const newId = "h_" + Date.now();
+                batch.set(doc(db, "haccpTasks", newId), {
+                    id: newId,
+                    title,
+                    area,
+                    freq,
+                    daysInterval,
+                    instructions,
+                    order: window.haccpTasksData.length + 1,
+                    deleted: false
+                });
+            }
+
+            await batch.commit();
+            window.closeHaccpTaskEditorModal();
+            window.showAlert("✅ Voce Pulizie & HACCP salvata per entrambe le sedi!");
+        };
+
+        window.deleteHaccpTaskById = async function(taskId) {
+            if (!window.checkAuthGuard()) return;
+            if (!confirm("Eliminare questa voce HACCP da entrambe le sedi?")) return;
+            await setDoc(doc(db, "haccpTasks", taskId), { deleted: true }, { merge: true });
+            window.showAlert("🗑️ Voce HACCP eliminata.");
+        };
+
+        window.deleteHaccpTaskFromEditor = async function() {
+            const id = document.getElementById('hte-id').value;
+            if (!id) return;
+            await window.deleteHaccpTaskById(id);
+            window.closeHaccpTaskEditorModal();
         };
 
         window.seedDefaultHaccpTasks = async function() {
             if (!window.checkAuthGuard()) return;
-            if (!confirm("Caricare le 13 attività predefinite di Pulizie & HACCP?")) return;
+            if (!confirm("Ripristinare tutte le 13 attività predefinite di Pulizie & HACCP?")) return;
             const batch = writeBatch(db);
-            window.defaultHaccpTasks.forEach(t => batch.set(doc(db, "haccpTasks", t.id), t, { merge: true }));
+            window.defaultHaccpTasks.forEach(t => batch.set(doc(db, "haccpTasks", t.id), { ...t, deleted: false }, { merge: true }));
             await batch.commit();
-            window.showAlert("✅ 13 attività HACCP caricate!");
-        };
-
-        window.addHaccpTaskPrompt = async function() {
-            if (!window.checkAuthGuard()) return;
-            const title = prompt("Nome nuova attività di pulizia:");
-            if (!title) return;
-            const area = prompt("Zona (Forno & Banco, Cucina & Friggitrice, Frigoriferi & Celle, Sala & Bagni):", "Forno & Banco") || "Forno & Banco";
-            const freq = prompt("Frequenza (Giornaliera, Settimanale, Mensile):", "Giornaliera") || "Giornaliera";
-            const daysInterval = freq === 'Mensile' ? 30 : (freq === 'Settimanale' ? 7 : 1);
-            const newId = "h_" + Date.now();
-            await setDoc(doc(db, "haccpTasks", newId), { id: newId, title: title.trim(), area, freq, daysInterval, order: window.haccpTasksData.length + 1 });
-            window.showAlert("✅ Voce HACCP aggiunta!");
+            window.showAlert("✅ 13 attività HACCP ripristinate!");
         };
 
         window.openHaccpReorderModal = function() {
             if (!window.checkAuthGuard()) return;
             window.closeAll();
-            window.tempHaccpReorder = [...window.haccpTasksData].sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+            window.tempHaccpReorder = [...window.haccpTasksData].sort((a, b) => (Number(a.order) || 9999) - (Number(b.order) || 9999));
             window.renderHaccpReorderList();
             document.getElementById('haccp-reorder-modal').classList.add('active');
             document.getElementById('overlay').classList.add('active');
@@ -3689,8 +3997,8 @@
                         <div style="font-size:10px; color:#666;">${item.area} • ${item.freq}</div>
                     </div>
                     <div style="display:flex; gap:4px; flex-shrink:0;">
-                        <button onclick="moveHaccpOrderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; cursor:pointer;">⬆️</button>
-                        <button onclick="moveHaccpOrderItem(${idx}, 1)" ${idx === window.tempHaccpReorder.length - 1 ? 'disabled' : ''} style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; cursor:pointer;">⬇️</button>
+                        <button onclick="moveHaccpOrderItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} style="padding:5px 9px; border-radius:6px; border:1px solid #cbd5e1; cursor:pointer; background:#fff;">⬆️</button>
+                        <button onclick="moveHaccpOrderItem(${idx}, 1)" ${idx === window.tempHaccpReorder.length - 1 ? 'disabled' : ''} style="padding:5px 9px; border-radius:6px; border:1px solid #cbd5e1; cursor:pointer; background:#fff;">⬇️</button>
                     </div>
                 </div>
             `).join('');
@@ -3700,11 +4008,16 @@
             if (!window.checkAuthGuard()) return;
             const batch = writeBatch(db);
             window.tempHaccpReorder.forEach((item, idx) => {
-                batch.set(doc(db, "haccpTasks", item.id), { ...item, order: idx + 1 }, { merge: true });
+                const newOrder = idx + 1;
+                item.order = newOrder;
+                batch.set(doc(db, "haccpTasks", item.id), { ...item, order: newOrder, deleted: false }, { merge: true });
             });
+            window.haccpTasksData = [...window.tempHaccpReorder];
             await batch.commit();
+            window.filterHaccpItems();
+            window.renderAdminHaccpManageList();
             window.closeHaccpReorderModal();
-            window.showAlert("✅ Ordine pulizie aggiornato per entrambe le sedi!");
+            window.showAlert("✅ Ordine pulizie salvato per entrambe le sedi!");
         };
 
         const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
